@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주술고전 미스터리: 사라진 손가락</title>
+<style>
+  :root {
+    --bg: #0d0b14; --panel: #17131f; --panel2: #211a2d; --line: #3a2d4f;
+    --text: #ece6f5; --dim: #a597ba; --accent: #8b5cf6; --accent2: #c084fc;
+    --danger: #f43f5e; --ok: #34d399; --gold: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    background: radial-gradient(ellipse at top, #241536 0%, var(--bg) 60%);
+  }
+  button {
+    font: inherit; color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
+    cursor: pointer; transition: .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); background: #2b2140; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  button.primary:hover:not(:disabled) { background: #7c3aed; }
+  button.danger { border-color: var(--danger); color: #fecdd3; }
+  .screen { display: none; max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+  .screen.active { display: block; }
+
+  /* title */
+  #title { text-align: center; padding-top: 10vh; }
+  #title h1 { font-size: clamp(28px, 6vw, 52px); margin: 0 0 6px; letter-spacing: -1px;
+    background: linear-gradient(90deg, var(--accent2), #f0abfc, var(--accent2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #title .sub { color: var(--dim); margin-bottom: 36px; }
+  .seal { width: 120px; height: 120px; margin: 0 auto 24px; border-radius: 50%;
+    border: 3px solid var(--accent); display: grid; place-items: center; font-size: 54px;
+    box-shadow: 0 0 40px #8b5cf688, inset 0 0 30px #8b5cf655; animation: pulse 3s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 70px #c084fcaa, inset 0 0 40px #8b5cf699; } }
+  .story { max-width: 640px; margin: 0 auto; line-height: 1.8; text-align: left;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+
+  /* game layout */
+  .hud { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 14px; }
+  .hud .loc { font-size: 22px; font-weight: 800; }
+  .clock { display: flex; align-items: center; gap: 10px; color: var(--dim); }
+  .bar { width: 160px; height: 8px; background: var(--panel2); border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--danger)); transition: .3s; }
+  .grid { display: grid; grid-template-columns: 1fr 340px; gap: 16px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent2); letter-spacing: 1px; }
+  .desc { line-height: 1.7; color: #d8cfe6; margin: 0 0 4px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .section { margin-top: 16px; }
+  .people button { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; }
+  .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 900; font-size: 18px; flex-shrink: 0; border: 2px solid #ffffff33; }
+  .av.big { width: 64px; height: 64px; font-size: 28px; }
+  .spot.done { opacity: .55; }
+  .spot.done::after { content: " ✓"; color: var(--ok); }
+  .clue { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px;
+    background: var(--panel2); font-size: 14px; line-height: 1.55; }
+  .clue b { color: var(--gold); display: block; margin-bottom: 2px; }
+  .clue.new { animation: flash 1.2s; }
+  @keyframes flash { from { border-color: var(--gold); box-shadow: 0 0 18px #fbbf2466; } }
+  .empty { color: var(--dim); font-size: 14px; }
+  #notebook { max-height: 60vh; overflow: auto; }
+  .log { margin-top: 12px; font-size: 13px; color: var(--dim); min-height: 20px; }
+
+  /* dialog */
+  .modal { position: fixed; inset: 0; background: #000a; display: none; align-items: flex-end;
+    justify-content: center; padding: 16px; z-index: 10; }
+  .modal.open { display: flex; }
+  .dialog { width: 100%; max-width: 760px; background: var(--panel); border: 1px solid var(--accent);
+    border-radius: 16px; padding: 18px; box-shadow: 0 0 50px #8b5cf644; max-height: 85vh; overflow: auto; }
+  .speaker { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+  .speaker .name { font-weight: 800; font-size: 18px; }
+  .speaker .role { color: var(--dim); font-size: 13px; }
+  .line { line-height: 1.8; font-size: 16px; white-space: pre-line; min-height: 60px; }
+  .gain { margin-top: 10px; color: var(--gold); font-weight: 700; }
+  .dialog .row { margin-top: 14px; }
+
+  /* accuse */
+  .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .pick button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; }
+  .pick button.sel { border-color: var(--danger); background: #3b1424; box-shadow: 0 0 16px #f43f5e55; }
+  .ev button { text-align: left; width: 100%; margin-bottom: 6px; }
+  .ev button.sel { border-color: var(--gold); background: #3a2d10; }
+  .ending { text-align: center; padding-top: 6vh; }
+  .ending .rank { font-size: 64px; font-weight: 900; margin: 10px 0; }
+</style>
+</head>
+<body>
+
+<!-- ============ 타이틀 ============ -->
+<section id="title" class="screen active">
+  <div class="seal">👁</div>
+  <h1>주술고전 미스터리</h1>
+  <div class="sub">사라진 손가락 — 도쿄 주술고전 보관고 도난 사건</div>
+  <div class="story" id="introText"></div>
+  <p><button class="primary" onclick="startGame()">수사 시작</button></p>
+</section>
+
+<!-- ============ 게임 ============ -->
+<section id="game" class="screen">
+  <div class="hud">
+    <div class="loc" id="locName"></div>
+    <div class="clock">
+      <span id="clockText"></span>
+      <div class="bar"><div id="clockBar"></div></div>
+      <button class="danger" onclick="openAccuse()">⚖ 범인 지목</button>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <p class="desc" id="locDesc"></p>
+      <div class="section"><h3>🔍 조사하기 <small>(1시간 소모)</small></h3><div class="row" id="spots"></div></div>
+      <div class="section"><h3>💬 대화하기 <small>(무료)</small></h3><div class="row people" id="people"></div></div>
+      <div class="section"><h3>🚶 이동하기 <small>(1시간 소모)</small></h3><div class="row" id="moves"></div></div>
+      <div class="log" id="log"></div>
+    </div>
+    <div class="card">
+      <h3>📒 수사 수첩 <span id="clueCount"></span></h3>
+      <div id="notebook"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 지목 ============ -->
+<section id="accuse" class="screen">
+  <div class="card">
+    <h3>⚖ 1단계 — 범인은 누구인가?</h3>
+    <div class="pick" id="suspectPick"></div>
+  </div>
+  <div class="card section">
+    <h3>🧩 2단계 — 범인을 가리키는 결정적 증거 3개를 고르시오 (<span id="evCount">0</span>/3)</h3>
+    <div class="ev" id="evPick"></div>
+  </div>
+  <div class="row section">
+    <button onclick="backToGame()" id="backBtn">← 수사로 돌아가기</button>
+    <button class="primary" id="confirmBtn" onclick="confirmAccuse()" disabled>지목한다!</button>
+  </div>
+</section>
+
+<!-- ============ 엔딩 ============ -->
+<section id="ending" class="screen">
+  <div class="ending">
+    <div class="rank" id="endRank"></div>
+    <h2 id="endTitle"></h2>
+  </div>
+  <div class="story" id="endText"></div>
+  <p style="text-align:center"><button class="primary" onclick="location.reload()">다시 하기</button></p>
+</section>
+
+<!-- ============ 대화창 ============ -->
+<div class="modal" id="modal">
+  <div class="dialog">
+    <div class="speaker">
+      <div class="av big" id="dAv"></div>
+      <div><div class="name" id="dName"></div><div class="role" id="dRole"></div></div>
+    </div>
+    <div class="line" id="dLine"></div>
+    <div class="gain" id="dGain"></div>
+    <div class="row" id="dActions"></div>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   데이터: 캐릭터 / 단서 / 장소
+   ===================================================== */
+const CHARS = {
+  itadori: { name: '이타도리 유지', role: '1학년 · 스쿠나의 그릇', sym: '虎', bg: '#c2410c' },
+  megumi:  { name: '후시구로 메구미', role: '1학년 · 십종영법술', sym: '影', bg: '#1e3a8a' },
+  nobara:  { name: '쿠기사키 노바라', role: '1학년 · 추령주법', sym: '釘', bg: '#be185d' },
+  maki:    { name: '젠인 마키', role: '2학년 · 천여주박', sym: '槍', bg: '#166534' },
+  inumaki: { name: '이누마키 토게', role: '2학년 · 주언사', sym: '言', bg: '#4b5563' },
+  panda:   { name: '판다', role: '2학년 · 돌연변이 주해', sym: '熊', bg: '#18181b' },
+  gojo:    { name: '고죠 사토루', role: '특급 주술사 · 1학년 담임', sym: '六', bg: '#0ea5e9' },
+  ijichi:  { name: '이지치 키요타카', role: '보조감독', sym: '補', bg: '#57534e' },
+};
+
+const CLUES = {
+  seal:      { name: '결계 기록판', text: '보관고 봉인은 어젯밤 23:47에 "정식 절차"로 해제됐다. 억지로 뚫은 흔적은 없다. 정식 해제에는 특별한 권한이 필요하다.' },
+  footprint: { name: '큰 운동화 자국', text: '보관고 바닥의 먼지 위에 남은 운동화 자국. 약 290mm로, 키가 아주 큰 사람의 발이다.' },
+  thread:    { name: '검은 천 조각', text: '선반 모서리에 걸린 검은 천 조각. 교복 원단이 아니라 얇고 매끄러운, 붕대 같은 천이다.' },
+  receipt:   { name: '과자 포장지', text: '쓰레기통 속 포장지. "센다이 명물 키쿠후쿠 — 즌다 생크림". 날짜 스티커는 어제다.' },
+  dent:      { name: '문틀의 망치 자국', text: '보관고 문틀에 찍힌 둥근 망치 자국. 쿠기사키의 무기가 떠오른다…' },
+  movie:     { name: '영화 마라톤 메모', text: '기숙사 휴게실 메모: "영화 마라톤 22:00~01:30 — 유지, 노바라, 메구미". 팝콘 부스러기가 가득하다.' },
+  schedule:  { name: '교무실 일정표', text: '야가 학장: 어제부터 교토 자매교 회의 출장(오늘 밤 귀경). 고죠: 출장 "자체 취소" 라고 휘갈겨 적혀 있다.' },
+  authority: { name: '이지치의 증언', text: '보관고를 정식 절차로 열 수 있는 사람은 야가 학장과 고죠 선생님, 단 두 명뿐이다.' },
+  kikufuku:  { name: '키쿠후쿠의 주인', text: '키쿠후쿠는 고죠 선생님의 최애 간식이다. 어제 저녁 센다이에서 한 상자 사 왔다고 자랑했다고 한다.' },
+  training:  { name: '2학년 야간 훈련', text: '마키·판다·이누마키는 23시~01시에 운동장에서 함께 야간 훈련을 했다. 서로가 서로의 알리바이다.' },
+  witness:   { name: '이누마키의 목격', text: '23시 50분쯤, 보관고 쪽으로 걸어가는 키 큰 흰 머리 실루엣을 봤다 (판다 통역).' },
+  dentOk:    { name: '망치 자국의 진실', text: '망치 자국은 어제 낮 마키의 부탁으로 노바라가 삐걱대는 문틀을 고친 흔적이다. 마키가 확인했다.' },
+};
+// 고죠를 가리키는 결정적 증거
+const DECISIVE = ['authority', 'footprint', 'thread', 'kikufuku', 'witness'];
+
+const LOCS = {
+  office: {
+    name: '교무실', desc: '서류가 쌓인 교무실. 이지치가 위장약을 삼키고 있고, 고죠는 소파에 누워 무언가를 먹고 있다.',
+    spots: [{ id: 'board', label: '일정표', clue: 'schedule', text: '벽에 걸린 일정표를 확인했다.' }],
+    people: ['ijichi', 'gojo'],
+  },
+  vault: {
+    name: '보관고', desc: '특급 주물을 보관하는 지하 보관고. 차가운 공기 속에 희미한 주력의 잔향이 남아 있다. 손가락이 있던 상자는 비어 있다.',
+    spots: [
+      { id: 'sealboard', label: '결계 기록판', clue: 'seal', text: '문 옆에 있는 결계 기록판의 로그를 읽었다.' },
+      { id: 'floor', label: '바닥', clue: 'footprint', text: '쪼그려 앉아 바닥의 먼지를 살펴봤다.' },
+      { id: 'shelf', label: '선반', clue: 'thread', text: '빈 상자가 놓인 선반을 꼼꼼히 훑었다.' },
+      { id: 'trash', label: '쓰레기통', clue: 'receipt', text: '구석의 쓰레기통을 뒤졌다.' },
+      { id: 'door', label: '문틀', clue: 'dent', text: '보관고 문틀을 살펴봤다.' },
+    ],
+    people: [],
+  },
+  dorm: {
+    name: '1학년 기숙사', desc: '1학년 기숙사 휴게실. 소파 위에 담요와 과자 봉지가 널려 있다. 1학년 셋이 모여 있다.',
+    spots: [{ id: 'tv', label: 'TV 주변', clue: 'movie', text: 'TV 옆을 살펴봤다.' }],
+    people: ['itadori', 'megumi', 'nobara'],
+  },
+  ground: {
+    name: '운동장', desc: '넓은 운동장. 2학년들이 대련을 하고 있다. 땅 곳곳이 패여 있다.',
+    spots: [{ id: 'bench', label: '벤치', clue: 'training', text: '벤치 위 훈련 일지를 펼쳐봤다.' }],
+    people: ['maki', 'inumaki', 'panda'],
+  },
+};
+
+/* 대사: talk = 처음 대화, again = 이후 대화, show = 증거 제시 반응
+   반응 값은 문자열 또는 { text, gain, req, flag } */
+const TALK = {
+  ijichi: {
+    talk: '아, 와주셨군요…! 야가 학장님이 출장 중이시라 제가 수사를 맡기게 됐습니다.\n어젯밤 보관고에서 「료멘 스쿠나의 손가락」 한 개가 사라졌어요. 상층부에 알려지기 전에, 오늘 밤 학장님이 돌아오시기 전까지 꼭 범인을 찾아야 합니다… 으윽, 위가…',
+    again: '보관고, 기숙사, 운동장… 전부 조사해 보세요. 수상한 걸 찾으면 저한테도 보여주시고요.',
+    show: {
+      seal: { text: '정식 절차로 해제됐다고요?! 그, 그렇다면…\n보관고 정식 해제 권한은 딱 두 분만 갖고 계십니다. 야가 학장님과… 고죠 씨요.\n학장님은 어제부터 교토에 계셨으니까… 아, 아뇨, 저는 아무 말도 안 했습니다!!', gain: 'authority' },
+      schedule: '네, 학장님은 교토 회의에 가 계십니다. 고죠 씨도 원래 출장이었는데… "귀찮아"라며 안 가셨어요.',
+      footprint: '290mm요? 저는 250이라서… 확실히 저는 아닙니다.',
+      thread: '붕대 같은 검은 천이라… 어디서 본 것 같은데… 아뇨, 기분 탓이겠죠.',
+      receipt: '키쿠후쿠… 어제 고죠 씨 심부름으로 센다이까지 가서 사 온 게 저예요… 흑.',
+    },
+  },
+  gojo: {
+    talk: '야호~ 신입 탐정 군! 손가락 도난이라니 큰일이네~ (우물우물)\n아, 이거? 그냥 간식이야. 범인? 글쎄~ 나는 최강이니까 도둑질 같은 건 안 해도 되거든.',
+    again: '수사는 잘 돼 가? 힌트 줄까~? …농담이야. 스스로 찾아야 의미가 있지.',
+    show: {
+      seal: '정식 해제라~ 흐응. 그럼 범인은 권한 있는 사람이겠네? 대단한 추리야~ 👏',
+      authority: '나랑 야가 학장님이라… 학장님은 교토에 계셨지? 어라라~? 아니 아니, 나는 어젯밤 푹 잤어. 진짜야.',
+      footprint: '290? 그 정도 발 큰 사람이야 꽤 있지 않아? …음, 생각보다 없나?',
+      thread: '검은 천? 흔하잖아~ 메구미 옷도 검은색이고. (슬쩍 안대를 고쳐 쓴다)',
+      receipt: '오, 키쿠후쿠! 맛있지~ 근데 키쿠후쿠는 누구나 먹을 수 있는 거잖아? 응?',
+      kikufuku: '…유지가 그랬어? 쳇, 입이 가볍다니까~',
+      witness: '흰 머리에 키 큰 사람? 판다를 잘못 본 거 아닐까~? 판다도 흰색 있잖아!',
+      dent: '와, 노바라 범인설? 재밌는데~ 그런데 노바라가 보관고를 어떻게 열었을까?',
+      movie: '영화 마라톤이라니, 나도 부르지~ 섭섭하네.',
+      training: '2학년들은 열심이네~ 좋아 좋아.',
+    },
+  },
+  itadori: {
+    talk: '앗, 손가락 도난 사건 수사하는 거지? 혹시 나 의심해?! 그럴 만하지만… 진짜 아니야!\n어젯밤엔 메구미랑 쿠기사키랑 영화 마라톤 했어. 새벽 1시 반까지!',
+    again: '내가 손가락을 먹었으면 스쿠나 녀석이 엄청 시끄러웠을 거야. 오늘은 조용하다고.',
+    show: {
+      receipt: { text: '어?! 이거 키쿠후쿠잖아! 고죠 선생님이 맨날 먹는 거!\n어제 저녁에도 "센다이에서 사 왔다~"면서 한 개도 안 주고 자랑만 했다니까!', gain: 'kikufuku' },
+      movie: '응, 그거 우리 메모야! 메구미가 중간에 졸았지만 자리는 안 떴어.',
+      footprint: '290?! 나는 270이야. 신어 볼래?',
+      dent: '망치 자국? 쿠기사키는 영화 내내 내 옆에서 팝콘 뺏어 먹었는데?',
+      thread: '검은 붕대 같은 천… 어디서 봤더라… 음~',
+      authority: '선생님 둘 중 하나라고? 학장님은 교토면… 에이, 설마~',
+    },
+  },
+  megumi: {
+    talk: '…수사라면 협조하지. 어젯밤엔 이타도리, 쿠기사키랑 휴게실에 있었어.\n그리고 이타도리가 손가락을 먹었다면 기숙사가 무사했을 리 없어. 그 녀석은 범인이 아니야.',
+    again: '보관고 결계는 학생 권한으로는 못 열어. 그쪽부터 따져 보는 게 빠를 거야.',
+    show: {
+      receipt: { text: '…키쿠후쿠. 그 사람이 좋아하는 과자잖아. 어제 저녁 교무실에서 한 상자 들고 있는 걸 봤어.', gain: 'kikufuku' },
+      thread: '내 옷이랑은 원단이 달라. 이건… 붕대나 안대에 쓰는 천이야.',
+      footprint: '290은 나도 아니야. 그 정도면 190cm 가까운 사람일걸.',
+      movie: '맞아. 중간에 좀 졸긴 했지만… 그건 수첩에 쓰지 마.',
+      dent: '쿠기사키는 범인 아니야. 계속 우리랑 있었으니까.',
+      authority: '…역시 그 사람인가. 하아.',
+    },
+  },
+  nobara: {
+    talk: '뭐야, 탐정 놀이? 좋아, 협조해 줄게. 근데 나를 의심하면 가만 안 둬!\n어젯밤엔 저 바보 둘이랑 영화 봤어. 내가 고른 영화가 제일 재밌었고.',
+    again: '도쿄까지 와서 도둑 누명을 쓰긴 싫거든? 빨리 진범 잡아!',
+    show: {
+      dent: { text: '아, 그거 내가 낸 자국 맞아! 어제 낮에 마키 선배가 문틀이 삐걱댄다고 고쳐 달래서 못 박았어.\n못 믿겠으면 마키 선배한테 물어봐!', flag: 'nobaraDent' },
+      movie: '봤지? 알리바이 완벽해. 팝콘은 이타도리가 다 먹었지만.',
+      footprint: '290? 내 발이 그렇게 커 보여?!',
+      receipt: '키쿠후쿠? 그거 비싼 거잖아. 누가 혼자 먹었대? 치사해.',
+      thread: '붕대 같은 천이면… 안대 쓰고 다니는 수상한 사람 하나 알지.',
+    },
+  },
+  maki: {
+    talk: '수사? 알았어. 우린 어젯밤 23시부터 1시까지 운동장에서 야간 훈련 중이었어. 판다, 토게랑 같이.\n참고로 나는 주력이 없으니까 결계를 여는 건 애초에 불가능해.',
+    again: '훈련 중에 토게가 뭘 봤다던데. 그 녀석 말은 판다가 제일 잘 알아들어.',
+    show: {
+      dent: { text: '아, 그거? 내가 노바라한테 부탁한 거야. 어제 낮에 문틀이 삐걱대서. 범인이랑은 상관없어.', gain: 'dentOk' },
+      training: '그래, 그 일지 맞아. 셋이 같이 있었어.',
+      footprint: '290이면 우리 중엔 없어. 판다는 신발을 안 신고.',
+      seal: '정식 해제라면 학생은 다 빠지는 거네. 생각보다 간단한 사건 아냐?',
+      thread: '안대… 아니, 아무것도 아냐. 직접 확인해.',
+    },
+  },
+  inumaki: {
+    talk: '명란! 명란!! 다시마… 연어 알!\n(무언가 다급하게 보관고 방향을 가리키며 자기 머리를 쓸어 넘기는 시늉을 한다)',
+    again: '참치마요. (고개를 끄덕인다)',
+    show: {
+      footprint: '연어! (손을 머리 위로 높이 올린다)',
+      thread: '명란… (눈을 가리는 시늉을 한다)',
+      training: '참치! (엄지를 든다)',
+    },
+    onTalk: 'inumakiTalked',
+  },
+  panda: {
+    talk: '오, 탐정이구나! 우린 어젯밤 운동장에서 훈련했어. 나는 판다니까 신발은 안 신어. 발자국 걱정은 노노~',
+    again: '토게 말이 알아듣기 어렵다면 나한테 물어봐. 통역은 내 특기야.',
+    talkIf: { flag: 'inumakiTalked', text: '아, 토게가 뭐라 했냐고? 통역해 줄게.\n"23시 50분쯤 보관고 쪽으로 가는 키 큰 흰 머리를 봤다"래.\n…흰 머리에 키 큰 사람이라. 음, 나는 흑백이니까 빼 줘.', gain: 'witness' },
+    show: {
+      footprint: '내 발은 이렇게 생겼어. 🐾 신발 자국이랑은 전혀 다르지?',
+      witness: '내가 아니라니까! 나는 반은 검정이라고!',
+      training: '맞아 맞아. 마키한테 엄청 맞았어.',
+      thread: '붕대 같은 검은 천이라… 매일 그걸 눈에 감고 다니는 사람이 있지 않나?',
+    },
+  },
+};
+
+/* =====================================================
+   상태
+   ===================================================== */
+const START_HOUR = 8, END_HOUR = 22;
+const S = { hour: START_HOUR, loc: 'office', clues: [], spotsDone: new Set(), flags: new Set(), talked: new Set(), newest: null };
+let accuseSel = { who: null, ev: [] };
+
+const $ = id => document.getElementById(id);
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); window.scrollTo(0, 0); }
+function av(key, big) {
+  const c = CHARS[key];
+  return `<div class="av${big ? ' big' : ''}" style="background:${c.bg}">${c.sym}</div>`;
+}
+
+$('introText').innerHTML = `
+  도쿄 도립 주술고등전문학교.<br>
+  어젯밤, 지하 보관고에서 <b>「료멘 스쿠나의 손가락」</b> 한 개가 감쪽같이 사라졌다.<br><br>
+  상층부가 알게 되면 학교 전체가 위험하다. 막 입학한 신입 주술사인 당신에게 비밀 수사 임무가 떨어졌다.<br><br>
+  ⏰ 제한 시간: <b>오전 ${START_HOUR}시 → 오후 ${END_HOUR - 12}시</b> (야가 학장이 돌아오기 전까지)<br>
+  🔍 조사·이동은 1시간을 쓰고, 대화는 시간이 들지 않는다.<br>
+  🧩 사람들에게 <b>증거를 보여주면</b> 새로운 사실을 알아낼 수 있다.<br>
+  ⚖ 범인과 결정적 증거 3개를 맞혀라!`;
+
+/* =====================================================
+   게임 진행
+   ===================================================== */
+function startGame() { show('game'); render(); log('교무실에서 이지치가 기다리고 있다. 먼저 이야기를 들어 보자.'); }
+
+function spend() {
+  S.hour++;
+  if (S.hour >= END_HOUR) {
+    render();
+    setTimeout(() => { alert('밤 10시. 야가 학장이 돌아왔다! 지금 바로 범인을 지목해야 한다.'); openAccuse(true); }, 50);
+    return false;
+  }
+  return true;
+}
+
+function gainClue(id) {
+  if (!id || S.clues.includes(id)) return false;
+  S.clues.push(id); S.newest = id; return true;
+}
+
+function log(t) { $('log').textContent = t; }
+
+function render() {
+  const L = LOCS[S.loc];
+  $('locName').textContent = '📍 ' + L.name;
+  $('locDesc').textContent = L.desc;
+  const h = S.hour, left = END_HOUR - h;
+  $('clockText').textContent = `${h < 12 ? '오전' : '오후'} ${h > 12 ? h - 12 : h}시 · 남은 시간 ${left}시간`;
+  $('clockBar').style.width = (100 * (h - START_HOUR) / (END_HOUR - START_HOUR)) + '%';
+
+  $('spots').innerHTML = L.spots.map(sp => {
+    const done = S.spotsDone.has(sp.id);
+    return `<button class="spot${done ? ' done' : ''}" ${done ? 'disabled' : ''} onclick="investigate('${sp.id}')">${sp.label}</button>`;
+  }).join('');
+  $('people').innerHTML = L.people.length
+    ? L.people.map(p => `<button onclick="talk('${p}')">${av(p)}<span>${CHARS[p].name}</span></button>`).join('')
+    : '<span class="empty">아무도 없다.</span>';
+  $('moves').innerHTML = Object.entries(LOCS).filter(([k]) => k !== S.loc)
+    .map(([k, v]) => `<button onclick="move('${k}')">${v.name}</button>`).join('');
+
+  $('clueCount').textContent = `(${S.clues.length}/${Object.keys(CLUES).length})`;
+  $('notebook').innerHTML = S.clues.length
+    ? S.clues.slice().reverse().map(c => `<div class="clue${c === S.newest ? ' new' : ''}"><b>${CLUES[c].name}</b>${CLUES[c].text}</div>`).join('')
+    : '<div class="empty">아직 단서가 없다.</div>';
+  S.newest = null;
+}
+
+function move(k) {
+  S.loc = k;
+  if (!spend()) return;
+  log(`${LOCS[k].name}(으)로 이동했다.`);
+  render();
+}
+
+function investigate(spotId) {
+  const sp = LOCS[S.loc].spots.find(s => s.id === spotId);
+  S.spotsDone.add(spotId);
+  const got = gainClue(sp.clue);
+  if (!spend()) return;
+  log(sp.text + (got ? ` → 단서 「${CLUES[sp.clue].name}」 획득!` : ''));
+  render();
+}
+
+/* ---------- 대화 ---------- */
+let curChar = null;
+function openDialog(key, text, gain) {
+  curChar = key;
+  const c = CHARS[key];
+  $('dAv').outerHTML = `<div class="av big" id="dAv" style="background:${c.bg}">${c.sym}</div>`;
+  $('dName').textContent = c.name;
+  $('dRole').textContent = c.role;
+  $('dLine').textContent = text;
+  $('dGain').textContent = gain ? `📒 새 단서 「${CLUES[gain].name}」 획득!` : '';
+  $('dActions').innerHTML = `<button class="primary" onclick="showEvidenceList()">🧩 증거 보여주기</button>
+    <button onclick="closeDialog()">닫기</button>`;
+  $('modal').classList.add('open');
+}
+function closeDialog() { $('modal').classList.remove('open'); render(); }
+
+function talk(key) {
+  const T = TALK[key];
+  let text, gain = null;
+  if (T.talkIf && S.flags.has(T.talkIf.flag) && !S.clues.includes(T.talkIf.gain)) {
+    text = T.talkIf.text; gain = T.talkIf.gain;
+  } else {
+    text = S.talked.has(key) ? T.again : T.talk;
+  }
+  S.talked.add(key);
+  if (T.onTalk) S.flags.add(T.onTalk);
+  const got = gain && gainClue(gain);
+  openDialog(key, text, got ? gain : null);
+}
+
+function showEvidenceList() {
+  if (!S.clues.length) { $('dLine').textContent = '(보여줄 증거가 아직 없다.)'; $('dGain').textContent = ''; return; }
+  $('dGain').textContent = '';
+  $('dLine').textContent = '어떤 증거를 보여줄까?';
+  $('dActions').innerHTML = S.clues.map(c => `<button onclick="present('${c}')">${CLUES[c].name}</button>`).join('')
+    + `<button onclick="talk('${curChar}')">← 뒤로</button>`;
+}
+
+function present(clueId) {
+  const T = TALK[curChar];
+  let r = T.show && T.show[clueId];
+  let text, gain = null;
+  if (!r) text = '…그게 나랑 무슨 상관인데?';
+  else if (typeof r === 'string') text = r;
+  else { text = r.text; gain = r.gain || null; if (r.flag) S.flags.add(r.flag); }
+  const got = gain && gainClue(gain);
+  openDialog(curChar, text, got ? gain : null);
+}
+
+/* ---------- 지목 ---------- */
+let forced = false;
+function openAccuse(isForced) {
+  forced = !!isForced;
+  $('modal').classList.remove('open');
+  accuseSel = { who: null, ev: [] };
+  $('backBtn').style.display = forced ? 'none' : '';
+  $('suspectPick').innerHTML = Object.keys(CHARS).map(k =>
+    `<button id="pk-${k}" onclick="pickWho('${k}')">${av(k, true)}<span>${CHARS[k].name}</span></button>`).join('');
+  $('evPick').innerHTML = S.clues.length
+    ? S.clues.map(c => `<button id="ev-${c}" onclick="pickEv('${c}')"><b>${CLUES[c].name}</b> — <small>${CLUES[c].text}</small></button>`).join('')
+    : '<div class="empty">모은 증거가 없다…</div>';
+  updateAccuse();
+  show('accuse');
+}
+function backToGame() { show('game'); render(); }
+function pickWho(k) { accuseSel.who = k; updateAccuse(); }
+function pickEv(c) {
+  const i = accuseSel.ev.indexOf(c);
+  if (i >= 0) accuseSel.ev.splice(i, 1);
+  else if (accuseSel.ev.length < 3) accuseSel.ev.push(c);
+  updateAccuse();
+}
+function updateAccuse() {
+  Object.keys(CHARS).forEach(k => $('pk-' + k).classList.toggle('sel', accuseSel.who === k));
+  S.clues.forEach(c => $('ev-' + c).classList.toggle('sel', accuseSel.ev.includes(c)));
+  $('evCount').textContent = accuseSel.ev.length;
+  const enough = accuseSel.ev.length === 3 || (accuseSel.ev.length === S.clues.length && S.clues.length < 3);
+  $('confirmBtn').disabled = !(accuseSel.who && enough);
+}
+
+const WRONG = {
+  itadori: ['이타도리 유지', '"내가 아니라니까아아!!"\n메구미와 노바라가 영화 마라톤 메모를 내밀며 당신을 노려본다. 이타도리는 억울해서 운동장을 30바퀴 돌았다.'],
+  megumi:  ['후시구로 메구미', '"…근거는?"\n메구미의 싸늘한 눈빛. 옥견이 당신의 바짓단을 물고 놓아주지 않는다.'],
+  nobara:  ['쿠기사키 노바라', '"망치 자국 하나로 날 범인 취급해?!"\n마키가 문틀 수리를 부탁한 사실을 밝히자, 노바라의 망치가 당신을 향해 빛났다.'],
+  maki:    ['젠인 마키', '"나는 주력이 없어. 결계를 어떻게 열라고?"\n그날 대련에서 당신은 마키에게 처참하게 졌다.'],
+  inumaki: ['이누마키 토게', '"…다시마."\n유일한 목격자를 범인으로 지목하다니. 판다가 조용히 고개를 젓는다.'],
+  panda:   ['판다', '"나는 신발도 안 신는데?!"\n판다는 너무 상처받아 하루 종일 구석에서 대나무만 씹었다.'],
+  ijichi:  ['이지치 키요타카', '"제, 제가요…?! 저는 보관고 권한도 없는데…"\n이지치의 위장약이 한 통 더 비었다.'],
+};
+
+function confirmAccuse() {
+  const { who, ev } = accuseSel;
+  const decisive = ev.filter(e => DECISIVE.includes(e)).length;
+  let rank, title, text;
+  if (who !== 'gojo') {
+    const [n, t] = WRONG[who];
+    rank = 'F'; title = `${n}은(는) 범인이 아니었다…`;
+    text = t + '\n\n밤 10시, 돌아온 야가 학장 앞에서 고죠가 주머니에서 손가락을 꺼내며 웃었다.\n"땡~ 아쉽네. 다시 도전해 봐!"';
+  } else if (decisive < 3) {
+    rank = 'C'; title = '범인은 맞혔지만… 증거가 부족하다';
+    text = `"오~ 나를 찍었어? 감은 좋은데~"\n고죠는 느긋하게 웃는다.\n"그런데 그 증거로는 나를 몰아붙일 수 없지. 결정적인 게 ${decisive}개뿐이잖아?"\n\n결국 고죠는 "그럼 정답은 비밀~"이라며 사라졌다.\n(힌트: 고죠만 가리키는 증거를 골라야 한다. 알리바이 증거는 범인을 가리키지 않는다.)`;
+  } else {
+    const allFive = DECISIVE.every(d => S.clues.includes(d));
+    rank = allFive && S.hour < END_HOUR ? 'S' : 'A';
+    title = '사건 해결! 범인은 고죠 사토루!';
+    text = `"…하아, 들켰네~"\n고죠는 안대를 들어 올리며 주머니에서 봉인된 손가락을 꺼냈다.\n\n"사실 이건 신입 테스트였어. 결계 해제 기록, 내 발자국, 안대 실밥, 키쿠후쿠 포장지, 토게의 목격 증언… 일부러 흘린 단서를 제대로 줍는지 보고 싶었거든~"\n\n"합격이야! 역시 내 학생답네. 상으로 키쿠후쿠 하나… 는 아깝고, 반쪽 줄게!"\n\n그날 밤 교토에서 돌아온 야가 학장은 사정을 듣자마자 고죠에게 저주인형 꿀밤을 먹였다.\n\n${rank === 'S' ? '🌟 결정적 증거 5개를 모두 모았다! 완벽한 수사!' : '💡 결정적 증거가 더 있었던 것 같다… S랭크에 도전해 보자!'}`;
+  }
+  $('endRank').textContent = rank;
+  $('endRank').style.color = { S: 'var(--gold)', A: 'var(--ok)', C: 'var(--accent2)', F: 'var(--danger)' }[rank];
+  $('endTitle').textContent = title;
+  $('endText').style.whiteSpace = 'pre-line';
+  $('endText').textContent = text;
+  show('ending');
+}
+</script>
+</body>
+</html>
