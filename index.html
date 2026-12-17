@@ -60,6 +60,18 @@
   .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
     font-weight: 900; font-size: 18px; flex-shrink: 0; border: 2px solid #ffffff33; }
   .av.big { width: 64px; height: 64px; font-size: 28px; }
+  .av { position: relative; overflow: hidden; }
+  .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .av.huge { width: 120px; height: 120px; font-size: 52px; border-radius: 18px; }
+  .scene { position: relative; border-radius: 12px; overflow: hidden; margin: -4px -4px 14px;
+    aspect-ratio: 8 / 3; background: #000; border: 1px solid var(--line); }
+  .scene svg { display: block; width: 100%; height: 100%; }
+  .scene .tint { position: absolute; inset: 0; pointer-events: none; transition: .6s; mix-blend-mode: multiply; }
+  .scene .who { position: absolute; bottom: 8px; right: 10px; display: flex; gap: 6px; }
+  .scene .who .av { width: 34px; height: 34px; font-size: 15px; box-shadow: 0 2px 8px #000a; }
+  .clue { display: flex; gap: 10px; align-items: flex-start; }
+  .clue .ic { font-size: 26px; line-height: 1; flex-shrink: 0; width: 34px; height: 34px; display: grid;
+    place-items: center; background: #0006; border-radius: 8px; }
   .spot.done { opacity: .55; }
   .spot.done::after { content: " ✓"; color: var(--ok); }
   .clue { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px;
@@ -117,6 +129,7 @@
   </div>
   <div class="grid">
     <div class="card">
+      <div class="scene" id="scene"></div>
       <p class="desc" id="locDesc"></p>
       <div class="section"><h3>🔍 조사하기 <small>(1시간 소모)</small></h3><div class="row" id="spots"></div></div>
       <div class="section"><h3>💬 대화하기 <small>(무료)</small></h3><div class="row people" id="people"></div></div>
@@ -160,7 +173,7 @@
 <div class="modal" id="modal">
   <div class="dialog">
     <div class="speaker">
-      <div class="av big" id="dAv"></div>
+      <div class="av huge" id="dAv"></div>
       <div><div class="name" id="dName"></div><div class="role" id="dRole"></div></div>
     </div>
     <div class="line" id="dLine"></div>
@@ -169,6 +182,196 @@
   </div>
 </div>
 
+<script>
+/* 장소 배경 일러스트 (직접 그린 SVG). 모두 viewBox 800x300.
+   하늘/조명은 시간대 오버레이(.tint)로 바뀐다. */
+const SCENES = {
+  office: `
+<svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice">
+  <rect width="800" height="300" fill="#2b2338"/>
+  <rect y="230" width="800" height="70" fill="#3d3029"/>
+  <rect y="226" width="800" height="6" fill="#55433a"/>
+  <!-- 창문 -->
+  <g transform="translate(500 40)">
+    <rect width="220" height="140" rx="4" fill="#4b3d5e"/>
+    <rect x="8" y="8" width="204" height="124" class="sky" fill="#7dd3fc"/>
+    <path d="M8 110 L60 70 L100 95 L150 55 L212 100 L212 132 L8 132Z" fill="#14532d" opacity=".8"/>
+    <rect x="107" y="8" width="6" height="124" fill="#4b3d5e"/>
+    <rect x="8" y="67" width="204" height="6" fill="#4b3d5e"/>
+  </g>
+  <!-- 책장 -->
+  <g transform="translate(40 50)">
+    <rect width="150" height="180" fill="#5b4334"/>
+    <g fill="#3a2a20"><rect x="8" y="8" width="134" height="50"/><rect x="8" y="66" width="134" height="50"/><rect x="8" y="124" width="134" height="50"/></g>
+    <g>
+      <rect x="14" y="16" width="12" height="42" fill="#7c3aed"/><rect x="28" y="22" width="10" height="36" fill="#be123c"/>
+      <rect x="40" y="14" width="14" height="44" fill="#0369a1"/><rect x="56" y="20" width="10" height="38" fill="#a16207"/>
+      <rect x="20" y="76" width="14" height="40" fill="#15803d"/><rect x="36" y="80" width="10" height="36" fill="#7c3aed"/>
+      <rect x="90" y="70" width="40" height="46" fill="#e7e5e4"/><rect x="94" y="74" width="32" height="6" fill="#a8a29e"/>
+      <rect x="14" y="134" width="60" height="40" fill="#d6d3d1"/><rect x="18" y="140" width="52" height="4" fill="#78716c"/>
+      <rect x="100" y="130" width="12" height="44" fill="#be123c"/><rect x="114" y="136" width="12" height="38" fill="#0369a1"/>
+    </g>
+  </g>
+  <!-- 일정표 -->
+  <g transform="translate(240 55)">
+    <rect width="110" height="80" fill="#f5f5f4"/><rect width="110" height="16" fill="#9f1239"/>
+    <g stroke="#a8a29e" stroke-width="1"><path d="M10 30H100M10 44H100M10 58H100M10 72H100"/></g>
+    <circle cx="55" cy="-2" r="4" fill="#ef4444"/>
+    <path d="M14 40 l60 0" stroke="#1e3a8a" stroke-width="3"/><path d="M14 54 l40 0" stroke="#be123c" stroke-width="3"/>
+    <path d="M60 50 l30 8 M60 58 l30 -8" stroke="#be123c" stroke-width="2"/>
+  </g>
+  <!-- 책상 -->
+  <g transform="translate(210 170)">
+    <rect width="230" height="16" fill="#6b4f3a"/><rect x="10" y="16" width="16" height="50" fill="#4a3728"/><rect x="204" y="16" width="16" height="50" fill="#4a3728"/>
+    <rect x="20" y="-28" width="60" height="28" fill="#e7e5e4"/><rect x="26" y="-34" width="60" height="28" fill="#f5f5f4"/>
+    <rect x="140" y="-30" width="18" height="30" rx="3" fill="#fef3c7"/><rect x="138" y="-36" width="22" height="8" rx="2" fill="#15803d"/>
+    <rect x="175" y="-16" width="30" height="16" rx="3" fill="#57534e"/><path d="M205 -12 q10 4 0 10" stroke="#57534e" stroke-width="3" fill="none"/>
+  </g>
+  <!-- 소파와 과자 상자 -->
+  <g transform="translate(520 190)">
+    <rect x="0" y="0" width="230" height="50" rx="14" fill="#1e3a5f"/>
+    <rect x="0" y="-36" width="230" height="44" rx="14" fill="#25476f"/>
+    <rect x="-14" y="-10" width="30" height="60" rx="12" fill="#1a3352"/><rect x="214" y="-10" width="30" height="60" rx="12" fill="#1a3352"/>
+    <rect x="120" y="-12" width="70" height="20" rx="3" fill="#fde68a"/><rect x="120" y="-12" width="70" height="6" fill="#16a34a"/>
+    <circle cx="140" cy="6" r="0" fill="#fff"/>
+  </g>
+</svg>`,
+
+  vault: `
+<svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#c084fc" stop-opacity=".9"/><stop offset="1" stop-color="#7c3aed" stop-opacity="0"/></radialGradient>
+    <pattern id="stone" width="80" height="40" patternUnits="userSpaceOnUse">
+      <rect width="80" height="40" fill="#1c1a24"/><path d="M0 40V0H80M40 0V20M0 20H80M20 20V40M60 20V40" stroke="#0f0e14" stroke-width="3" fill="none"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="300" fill="url(#stone)"/>
+  <rect y="235" width="800" height="65" fill="#14121a"/>
+  <!-- 봉인 문 -->
+  <g transform="translate(330 30)">
+    <rect width="140" height="205" rx="6" fill="#2a2536" stroke="#4c3f63" stroke-width="6"/>
+    <circle cx="70" cy="95" r="48" fill="none" stroke="#a855f7" stroke-width="3"/>
+    <circle cx="70" cy="95" r="36" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <path d="M70 47 L112 119 H28Z M70 143 L28 71 H112Z" fill="none" stroke="#c084fc" stroke-width="1.5" opacity=".8"/>
+    <circle cx="70" cy="95" r="60" fill="url(#glow)" opacity=".35"/>
+    <circle cx="16" cy="40" r="9" fill="#78716c" opacity=".8"/><circle cx="16" cy="40" r="4" fill="#3f3f46"/>
+  </g>
+  <!-- 선반: 부적 붙은 상자들 -->
+  <g id="shelf">
+    <g transform="translate(40 60)">
+      <rect width="250" height="10" fill="#3f2e22"/><rect y="80" width="250" height="10" fill="#3f2e22"/><rect y="160" width="250" height="10" fill="#3f2e22"/>
+      <rect x="0" y="0" width="8" height="175" fill="#2d2118"/><rect x="242" y="0" width="8" height="175" fill="#2d2118"/>
+      <g fill="#4a3a2c" stroke="#2d2118"><rect x="20" y="30" width="50" height="50"/><rect x="90" y="40" width="40" height="40"/><rect x="150" y="25" width="70" height="55"/>
+        <rect x="25" y="115" width="60" height="45"/><rect x="110" y="110" width="45" height="50"/><rect x="175" y="120" width="50" height="40"/></g>
+      <g fill="#fef9c3"><rect x="40" y="30" width="10" height="34"/><rect x="105" y="40" width="9" height="28"/><rect x="180" y="25" width="10" height="38"/>
+        <rect x="50" y="115" width="10" height="30"/><rect x="127" y="110" width="9" height="32"/><rect x="195" y="120" width="10" height="28"/></g>
+      <g stroke="#b91c1c" stroke-width="1.5"><path d="M42 36h6M42 42h6M42 48h6M182 32h6M182 40h6M107 46h5M107 52h5"/></g>
+    </g>
+  </g>
+  <!-- 빈 상자 (손가락이 사라진 자리) -->
+  <g transform="translate(560 150)">
+    <ellipse cx="80" cy="90" rx="120" ry="16" fill="#000" opacity=".4"/>
+    <rect x="0" y="40" width="160" height="50" fill="#3b2a1e"/>
+    <rect x="0" y="30" width="160" height="14" fill="#4a3526"/>
+    <rect x="12" y="42" width="136" height="20" fill="#120d0a"/>
+    <path d="M40 10 Q80 -20 120 10" stroke="#c084fc" stroke-width="2" fill="none" opacity=".5"/>
+    <ellipse cx="80" cy="50" rx="60" ry="22" fill="url(#glow)" opacity=".5"/>
+    <rect x="150" y="0" width="12" height="36" fill="#fef9c3" transform="rotate(25 150 0)"/>
+  </g>
+  <!-- 바닥 발자국 -->
+  <g fill="#3a3448" opacity=".9">
+    <ellipse cx="300" cy="262" rx="10" ry="5"/><ellipse cx="340" cy="276" rx="10" ry="5"/>
+    <ellipse cx="400" cy="258" rx="10" ry="5"/><ellipse cx="450" cy="272" rx="10" ry="5"/><ellipse cx="510" cy="260" rx="10" ry="5"/>
+  </g>
+  <!-- 쓰레기통 -->
+  <g transform="translate(720 200)"><path d="M0 0 H50 L44 50 H6Z" fill="#44403c"/><rect x="-3" y="-6" width="56" height="8" rx="2" fill="#57534e"/>
+    <rect x="14" y="-14" width="20" height="10" fill="#bbf7d0" transform="rotate(-15 24 -9)"/></g>
+</svg>`,
+
+  dorm: `
+<svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice">
+  <rect width="800" height="300" fill="#3a3045"/>
+  <rect y="230" width="800" height="70" fill="#6b5446"/>
+  <g stroke="#5b4639" stroke-width="2"><path d="M0 250H800M0 272H800"/></g>
+  <!-- 창문 -->
+  <g transform="translate(60 40)"><rect width="150" height="120" fill="#55476a"/><rect x="8" y="8" width="134" height="104" class="sky" fill="#7dd3fc"/>
+    <rect x="72" y="8" width="6" height="104" fill="#55476a"/>
+    <path d="M0 0 h40 v130 h-40z" fill="#9d174d" opacity=".85"/><path d="M110 0 h40 v130 h-40z" fill="#9d174d" opacity=".85"/></g>
+  <!-- 포스터 -->
+  <g transform="translate(250 50)"><rect width="70" height="95" fill="#fbbf24"/><circle cx="35" cy="40" r="20" fill="#dc2626"/><rect x="10" y="72" width="50" height="6" fill="#1f2937"/><rect x="16" y="82" width="38" height="4" fill="#1f2937"/></g>
+  <g transform="translate(340 60) rotate(4)"><rect width="60" height="80" fill="#e0e7ff"/><path d="M8 60 L25 30 L38 48 L52 22" stroke="#4338ca" stroke-width="4" fill="none"/></g>
+  <!-- TV -->
+  <g transform="translate(520 70)">
+    <rect width="220" height="130" rx="8" fill="#0a0a0a"/>
+    <rect x="10" y="10" width="200" height="110" fill="#1e40af"/>
+    <rect x="10" y="10" width="200" height="110" fill="url(#tvglow)"/>
+    <text x="110" y="72" text-anchor="middle" font-size="22" fill="#e0e7ff" font-weight="700">THE END</text>
+    <rect x="90" y="130" width="40" height="20" fill="#262626"/><rect x="50" y="150" width="120" height="10" fill="#262626"/>
+  </g>
+  <defs><linearGradient id="tvglow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#93c5fd" stop-opacity=".5"/><stop offset="1" stop-color="#1e3a8a" stop-opacity="0"/></linearGradient></defs>
+  <!-- 소파 + 담요 + 팝콘 -->
+  <g transform="translate(90 180)">
+    <rect x="0" y="10" width="330" height="55" rx="16" fill="#b45309"/>
+    <rect x="0" y="-30" width="330" height="48" rx="16" fill="#c2410c"/>
+    <rect x="-16" y="-6" width="34" height="70" rx="14" fill="#9a3412"/><rect x="312" y="-6" width="34" height="70" rx="14" fill="#9a3412"/>
+    <path d="M60 0 Q110 -14 160 4 L150 50 Q100 40 70 52Z" fill="#7c3aed" opacity=".9"/>
+    <path d="M60 14 L160 18 M66 30 L154 34" stroke="#a78bfa" stroke-width="3"/>
+  </g>
+  <g transform="translate(440 215)">
+    <path d="M0 0 H44 L38 46 H6Z" fill="#dc2626"/><path d="M8 0 V46 M22 0 V46 M36 0 V46" stroke="#fff" stroke-width="5"/>
+    <g fill="#fef3c7"><circle cx="8" cy="-4" r="7"/><circle cx="20" cy="-8" r="8"/><circle cx="34" cy="-4" r="7"/><circle cx="26" cy="0" r="6"/></g>
+  </g>
+  <g fill="#fef3c7"><circle cx="420" cy="275" r="3"/><circle cx="500" cy="282" r="3"/><circle cx="380" cy="268" r="2.5"/></g>
+  <!-- DVD 케이스 -->
+  <g transform="translate(760 205) rotate(-8)"><rect width="34" height="44" fill="#111827"/><rect x="4" y="4" width="26" height="22" fill="#f43f5e"/></g>
+</svg>`,
+
+  ground: `
+<svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice">
+  <rect width="800" height="300" class="sky" fill="#7dd3fc"/>
+  <circle cx="680" cy="60" r="28" class="sun" fill="#fde68a"/>
+  <path d="M0 170 Q120 90 240 150 T480 140 T800 130 V300 H0Z" fill="#166534"/>
+  <path d="M0 190 Q160 140 320 180 T640 170 T800 175 V300 H0Z" fill="#14532d"/>
+  <!-- 학교 건물 (전통 지붕) -->
+  <g transform="translate(470 95)">
+    <rect x="20" y="40" width="220" height="70" fill="#e7e5e4"/>
+    <path d="M-10 44 Q130 20 270 44 L240 24 Q130 -2 20 24Z" fill="#292524"/>
+    <rect x="95" y="0" width="70" height="30" fill="#e7e5e4"/>
+    <path d="M80 6 Q130 -16 180 6 L165 -8 Q130 -24 95 -8Z" fill="#292524"/>
+    <g fill="#57534e"><rect x="40" y="60" width="26" height="30"/><rect x="85" y="60" width="26" height="30"/><rect x="150" y="60" width="26" height="30"/><rect x="195" y="60" width="26" height="30"/></g>
+    <rect x="118" y="70" width="24" height="40" fill="#7c2d12"/>
+  </g>
+  <!-- 나무들 -->
+  <g fill="#0f3d22"><circle cx="70" cy="165" r="38"/><circle cx="110" cy="150" r="30"/><circle cx="380" cy="168" r="34"/><circle cx="760" cy="170" r="36"/></g>
+  <g fill="#3f2a1d"><rect x="66" y="190" width="10" height="30"/><rect x="376" y="192" width="10" height="28"/><rect x="756" y="196" width="10" height="26"/></g>
+  <!-- 운동장 흙바닥과 패인 자국 -->
+  <path d="M0 215 H800 V300 H0Z" fill="#a16207"/>
+  <path d="M0 215 H800 V222 H0Z" fill="#854d0e"/>
+  <g fill="#78350f" opacity=".8"><ellipse cx="180" cy="255" rx="40" ry="10"/><ellipse cx="430" cy="275" rx="55" ry="12"/><ellipse cx="640" cy="248" rx="30" ry="8"/></g>
+  <g stroke="#fef3c7" stroke-width="3" opacity=".5" fill="none"><path d="M100 235 Q400 225 700 240"/></g>
+  <!-- 벤치와 훈련 일지 -->
+  <g transform="translate(250 225)"><rect width="110" height="10" fill="#7c2d12"/><rect x="8" y="10" width="8" height="22" fill="#57290f"/><rect x="94" y="10" width="8" height="22" fill="#57290f"/>
+    <rect x="30" y="-8" width="34" height="8" fill="#1d4ed8"/><rect x="70" y="-14" width="8" height="14" fill="#a3a3a3"/></g>
+  <!-- 연습용 목검 -->
+  <g transform="translate(560 200) rotate(-30)"><rect width="6" height="70" fill="#d6a76c"/><rect x="-6" y="52" width="18" height="4" fill="#3f2a1d"/></g>
+</svg>`,
+};
+
+/* 단서 아이콘 */
+const CLUE_ICON = {
+  seal: '🔯', footprint: '👟', thread: '🎗️', receipt: '🍡', dent: '🔨', movie: '📀',
+  schedule: '📅', authority: '🗝️', kikufuku: '🍥', training: '⏱️', witness: '👁️', dentOk: '✅',
+};
+
+/* 시간대 조명: [하늘색, 오버레이색, 오버레이 투명도] */
+function timeLook(hour) {
+  if (hour < 11) return ['#7dd3fc', '#fff7ed', 0.0];
+  if (hour < 15) return ['#60a5fa', '#ffffff', 0.0];
+  if (hour < 18) return ['#fdba74', '#f97316', 0.15];
+  if (hour < 20) return ['#c084fc', '#7c3aed', 0.28];
+  return ['#1e1b4b', '#0b0820', 0.45];
+}
+</script>
 <script>
 /* =====================================================
    데이터: 캐릭터 / 단서 / 장소
@@ -338,9 +541,12 @@ let accuseSel = { who: null, ev: [] };
 
 const $ = id => document.getElementById(id);
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); window.scrollTo(0, 0); }
-function av(key, big) {
+/* 캐릭터 그림: img/<키>.png 가 있으면 그 그림, 없으면 한자 아바타 */
+function av(key, size, id) {
   const c = CHARS[key];
-  return `<div class="av${big ? ' big' : ''}" style="background:${c.bg}">${c.sym}</div>`;
+  const cls = size === true ? ' big' : size ? ' ' + size : '';
+  return `<div class="av${cls}"${id ? ` id="${id}"` : ''} style="background:${c.bg}">${c.sym}`
+    + `<img src="img/${key}.png" alt="" onerror="this.remove()"></div>`;
 }
 
 $('introText').innerHTML = `
@@ -378,6 +584,11 @@ function render() {
   const L = LOCS[S.loc];
   $('locName').textContent = '📍 ' + L.name;
   $('locDesc').textContent = L.desc;
+  const [sky, tint, alpha] = timeLook(S.hour);
+  $('scene').innerHTML = SCENES[S.loc]
+    + `<div class="tint" style="background:${tint};opacity:${alpha}"></div>`
+    + `<div class="who">${L.people.map(p => av(p)).join('')}</div>`;
+  $('scene').querySelectorAll('.sky').forEach(e => e.setAttribute('fill', sky));
   const h = S.hour, left = END_HOUR - h;
   $('clockText').textContent = `${h < 12 ? '오전' : '오후'} ${h > 12 ? h - 12 : h}시 · 남은 시간 ${left}시간`;
   $('clockBar').style.width = (100 * (h - START_HOUR) / (END_HOUR - START_HOUR)) + '%';
@@ -394,7 +605,7 @@ function render() {
 
   $('clueCount').textContent = `(${S.clues.length}/${Object.keys(CLUES).length})`;
   $('notebook').innerHTML = S.clues.length
-    ? S.clues.slice().reverse().map(c => `<div class="clue${c === S.newest ? ' new' : ''}"><b>${CLUES[c].name}</b>${CLUES[c].text}</div>`).join('')
+    ? S.clues.slice().reverse().map(c => `<div class="clue${c === S.newest ? ' new' : ''}"><div class="ic">${CLUE_ICON[c]}</div><div><b>${CLUES[c].name}</b>${CLUES[c].text}</div></div>`).join('')
     : '<div class="empty">아직 단서가 없다.</div>';
   S.newest = null;
 }
@@ -420,7 +631,7 @@ let curChar = null;
 function openDialog(key, text, gain) {
   curChar = key;
   const c = CHARS[key];
-  $('dAv').outerHTML = `<div class="av big" id="dAv" style="background:${c.bg}">${c.sym}</div>`;
+  $('dAv').outerHTML = av(key, 'huge', 'dAv');
   $('dName').textContent = c.name;
   $('dRole').textContent = c.role;
   $('dLine').textContent = text;
@@ -474,7 +685,7 @@ function openAccuse(isForced) {
   $('suspectPick').innerHTML = Object.keys(CHARS).map(k =>
     `<button id="pk-${k}" onclick="pickWho('${k}')">${av(k, true)}<span>${CHARS[k].name}</span></button>`).join('');
   $('evPick').innerHTML = S.clues.length
-    ? S.clues.map(c => `<button id="ev-${c}" onclick="pickEv('${c}')"><b>${CLUES[c].name}</b> — <small>${CLUES[c].text}</small></button>`).join('')
+    ? S.clues.map(c => `<button id="ev-${c}" onclick="pickEv('${c}')">${CLUE_ICON[c]} <b>${CLUES[c].name}</b> — <small>${CLUES[c].text}</small></button>`).join('')
     : '<div class="empty">모은 증거가 없다…</div>';
   updateAccuse();
   show('accuse');
