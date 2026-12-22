@@ -589,6 +589,102 @@ globalThis.SiongIconCredits = [
     },
   };
 
+  // ---------- 조사 ----------
+  const hwName = id => L.HOMEWORK.find(x => x.id === id).name;
+  const placeName = id => L.PLACES.find(x => x.id === id).name;
+
+  function doInvestigate(placeId) {
+    const p = state.players[state.current];
+    if (p.actionsLeft <= 0 || p.seenPlaces.has(placeId)) return;
+    const clues = L.investigate(state.day, placeId);
+    p.seenPlaces.add(placeId);
+    p.actionsLeft--;
+    for (const c of clues) p.notes.push({ where: placeName(placeId), text: c.text });
+    state.lastResult = { type: 'place', title: placeName(placeId), lines: clues.map(c => c.text) };
+    state.askOpen = false;
+    render();
+  }
+
+  function doAsk(hwId) {
+    const p = state.players[state.current];
+    if (p.actionsLeft <= 0 || p.askedHw.has(hwId)) return;
+    const a = L.askSiong(state.day, hwId, state.rng);
+    p.askedHw.add(hwId);
+    p.actionsLeft--;
+    p.notes.push({ where: `시옹이에게 물음 (${hwName(hwId)})`, text: `Q: ${a.question} / 시옹이: "${a.answer}"` });
+    state.lastResult = { type: 'ask', question: a.question, answer: a.answer };
+    state.askOpen = false;
+    render();
+  }
+
+  function endTurn() {
+    state.lastResult = null;
+    state.askOpen = false;
+    state.current++;
+    if (state.current >= state.players.length) {
+      state.current = 0;
+      state.phase = 'guess';
+    }
+    go('handoff');
+  }
+
+  function notebookView(p) {
+    return h('div', { class: 'card' },
+      h('h2', {}, '📒 내 수첩'),
+      h('div', { id: 'notebook' },
+        p.notes.length
+          ? p.notes.map(n => h('div', { class: 'note' }, h('span', { class: 'where' }, n.where), n.text))
+          : h('p', { class: 'empty' }, '아직 모은 단서가 없어요.')));
+  }
+
+  SCREENS.turn = function () {
+    const p = state.players[state.current];
+    const allAsked = L.HOMEWORK.every(x => p.askedHw.has(x.id));
+    const places = L.PLACES.map(pl => {
+      const seen = pl.id === 'ask' ? allAsked : p.seenPlaces.has(pl.id);
+      return h('button', {
+        class: 'place' + (seen ? ' seen' : ''), 'data-place': pl.id,
+        disabled: p.actionsLeft <= 0 || seen,
+        onclick: () => {
+          if (pl.id === 'ask') { state.askOpen = !state.askOpen; render(); } else doInvestigate(pl.id);
+        },
+      }, icon(pl.icon), pl.name, seen && pl.id !== 'ask' ? h('small', {}, '조사함') : null);
+    });
+
+    let result = null;
+    if (state.lastResult && state.lastResult.type === 'place') {
+      result = h('div', { class: 'card result-box' }, h('h2', {}, `🔍 ${state.lastResult.title}`),
+        state.lastResult.lines.map(t => h('p', { class: 'clue' }, t)));
+    } else if (state.lastResult && state.lastResult.type === 'ask') {
+      result = h('div', { class: 'card result-box' },
+        h('div', { class: 'bubble q' }, state.lastResult.question),
+        h('div', { class: 'bubble' }, `시옹이: "${state.lastResult.answer}"`));
+    }
+
+    const ask = state.askOpen && p.actionsLeft > 0
+      ? h('div', { class: 'card' }, h('h2', {}, '무엇을 물어볼까요?'),
+        h('div', { class: 'ask-list' }, L.HOMEWORK.map(x =>
+          h('button', { class: 'ask-hw', 'data-hw': x.id, disabled: p.askedHw.has(x.id), onclick: () => doAsk(x.id) }, x.name))))
+      : null;
+
+    return h('section', {},
+      h('div', { class: 'turn-head' },
+        h('h2', {}, `🕵️ ${p.name}님의 조사`),
+        h('span', { class: 'badge' }, '남은 조사 ', h('span', { id: 'actions-left' }, String(p.actionsLeft)))),
+      h('div', { class: 'places' }, places),
+      ask,
+      result,
+      notebookView(p),
+      h('button', { class: 'primary', id: 'end-turn', disabled: p.actionsLeft > 0, onclick: endTurn },
+        p.actionsLeft > 0 ? `조사를 ${p.actionsLeft}번 더 할 수 있어요` : '조사 끝! 다음 사람에게'));
+  };
+
+  window.addEventListener('beforeunload', e => {
+    if (!state.inGame) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
   globalThis.SiongUI = {
     start(el) { root = el; render(); },
   };

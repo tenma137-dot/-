@@ -65,6 +65,53 @@ async function main() {
   assert.ok((await page.textContent('[data-screen]')).includes('엄마'));
   await noHScroll('handoff');
 
+  // --- 차례 진행 (Task 6) ---
+  const left = async () => Number(await page.textContent('#actions-left'));
+  await page.click('#reveal');
+  assert.strictEqual(await screen(), 'turn');
+  await noHScroll('turn');
+  assert.strictEqual(await left(), 3);
+  assert.ok(!(await page.isEnabled('#end-turn')), 'end-turn disabled while actions left');
+
+  await page.click('.place[data-place=desk]');
+  assert.strictEqual(await left(), 2);
+  assert.ok((await page.locator('.note').count()) >= 1);
+  assert.ok(!(await page.isEnabled('.place[data-place=desk]')), 'desk disabled after seen');
+
+  await page.click('.place[data-place=ask]');
+  await page.click('.ask-hw[data-hw=math]');
+  assert.strictEqual(await left(), 1);
+  await page.click('.place[data-place=ask]');
+  assert.ok(!(await page.isEnabled('.ask-hw[data-hw=math]')), 'same question disabled');
+  await page.click('.ask-hw[data-hw=english]');
+  assert.strictEqual(await left(), 0);
+  for (const p of ['homerun', 'bookshelf', 'entrance', 'living', 'ask']) {
+    assert.ok(!(await page.isEnabled(`.place[data-place=${p}]`)), `${p} disabled at 0`);
+  }
+  const momNotes = await page.locator('.note').allTextContents();
+  assert.ok(momNotes.length >= 3);
+  await noHScroll('turn-after');
+
+  // 진행 중 이탈 확인
+  const prevented = await page.evaluate(() => {
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  assert.ok(prevented, 'beforeunload guard during game');
+
+  await page.click('#end-turn');
+  assert.strictEqual(await screen(), 'handoff');
+  const handoffText = await page.textContent('#app');
+  assert.ok(handoffText.includes('아빠'));
+  for (const n of momNotes) assert.ok(!handoffText.includes(n.slice(-12)), 'mom notes hidden');
+
+  // 아빠 차례: 3번 조사
+  await page.click('#reveal');
+  for (const p of ['homerun', 'bookshelf', 'living']) await page.click(`.place[data-place=${p}]`);
+  assert.strictEqual(await left(), 0);
+  await page.click('#end-turn');
+
   if (global.__more) await global.__more(page, { screen, noHScroll });
 
   assert.deepStrictEqual(external, [], 'external requests');
