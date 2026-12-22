@@ -229,9 +229,28 @@
     return { question, answer: pick(rng, OFFTOPIC), kind: 'offtopic' };
   }
 
+  // ---------- 채점 ----------
+  function scoreGuess(day, guess) {
+    const perHomework = {};
+    let total = 0;
+    for (const h of HOMEWORK) {
+      const truth = day.homework[h.id], g = guess[h.id];
+      const doneCorrect = !!g && g.done === truth.done;
+      const reasonCorrect = doneCorrect && !truth.done && g.reason === truth.reason;
+      perHomework[h.id] = { doneCorrect, reasonCorrect };
+      total += (doneCorrect ? 1 : 0) + (reasonCorrect ? 1 : 0);
+    }
+    return { total, perHomework };
+  }
+
+  function rankPlayers(list) {
+    const sorted = list.slice().sort((a, b) => b.score - a.score); // stable: 동점은 입력 순서 유지
+    return sorted.map(p => ({ ...p, rank: 1 + sorted.filter(q => q.score > p.score).length }));
+  }
+
   const api = {
     HOMEWORK, REASONS, DIFFICULTY, PLACES, DECOYS,
-    createRng, generateDay: generateDayWithDecoys, doneCount, investigate, askSiong,
+    createRng, generateDay: generateDayWithDecoys, doneCount, investigate, askSiong, scoreGuess, rankPlayers,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   globalThis.SiongLogic = api;

@@ -114,3 +114,23 @@ test('no scolding words in any answer', () => {
     }
   }
 });
+
+// ---- Task 4 ----
+test('scoreGuess max 8 and reason only counts when truly not done', () => {
+  const d = dayWith({ math: { done: false, reason: 'hard', topic: null }, reading: { done: false, reason: 'friend', topic: '축구' } });
+  const perfect = { english: { done: true }, math: { done: false, reason: 'hard' }, homerun: { done: true }, reading: { done: false, reason: 'friend' } };
+  assert.strictEqual(L.scoreGuess(d, perfect).total, 6);
+  assert.strictEqual(L.scoreGuess(d, { ...perfect, reading: { done: false, reason: 'music' } }).total, 5);
+  const allNot = Object.fromEntries(L.HOMEWORK.map(h => [h.id, { done: false, reason: 'phone' }]));
+  assert.strictEqual(L.scoreGuess(dayWith({}), allNot).total, 0);
+  const allMissed = Object.fromEntries(L.HOMEWORK.map(h => [h.id, { done: false, reason: 'music', topic: '노래' }]));
+  const res = L.scoreGuess(dayWith(allMissed), Object.fromEntries(L.HOMEWORK.map(h => [h.id, { done: false, reason: 'music' }])));
+  assert.strictEqual(res.total, 8);
+  assert.deepStrictEqual(res.perHomework.math, { doneCorrect: true, reasonCorrect: true });
+});
+
+test('rankPlayers shares rank on ties', () => {
+  assert.deepStrictEqual(
+    L.rankPlayers([{ name: '아빠', score: 5 }, { name: '엄마', score: 7 }, { name: '누나', score: 7 }]).map(p => [p.name, p.rank]),
+    [['엄마', 1], ['누나', 1], ['아빠', 3]]);
+});
