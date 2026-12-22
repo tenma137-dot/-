@@ -1,0 +1,10 @@
+{
+  "name": "siong-homework",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/",
+    "build": "node build.mjs",
+    "e2e": "node tests/ui.e2e.cjs",
+    "icons": "node scripts/fetch-icons.mjs"
+  }
+}
