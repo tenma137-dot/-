@@ -679,6 +679,87 @@ globalThis.SiongIconCredits = [
         p.actionsLeft > 0 ? `조사를 ${p.actionsLeft}번 더 할 수 있어요` : '조사 끝! 다음 사람에게'));
   };
 
+  // ---------- 최종 추리 ----------
+  const guessComplete = g => L.HOMEWORK.every(x => g[x.id] && (g[x.id].done === true || (g[x.id].done === false && g[x.id].reason)));
+
+  function submitGuess() {
+    const p = state.players[state.current];
+    if (!guessComplete(p.guess)) return;
+    p.score = L.scoreGuess(state.day, p.guess).total;
+    state.current++;
+    if (state.current >= state.players.length) {
+      state.inGame = false;
+      go('result');
+    } else {
+      go('handoff');
+    }
+  }
+
+  SCREENS.guess = function () {
+    const p = state.players[state.current];
+    const g = p.guess;
+    const rows = L.HOMEWORK.map(x => {
+      const cur = g[x.id];
+      const setDone = done => { g[x.id] = done ? { done: true } : { done: false, reason: cur && cur.done === false ? cur.reason : null }; render(); };
+      return h('div', { class: 'card guess', 'data-hw': x.id },
+        h('h2', {}, x.name),
+        h('div', { class: 'opts' },
+          h('button', { 'data-done': 'yes', class: cur && cur.done === true ? 'sel-yes' : '', onclick: () => setDone(true) }, '⭕ 했다'),
+          h('button', { 'data-done': 'no', class: cur && cur.done === false ? 'sel-no' : '', onclick: () => setDone(false) }, '❌ 안 했다')),
+        cur && cur.done === false
+          ? h('div', { class: 'reason', 'data-hw': x.id },
+            L.REASONS.map(r => h('button', {
+              'data-reason': r.id, class: cur.reason === r.id ? 'sel' : '',
+              onclick: () => { cur.reason = r.id; render(); },
+            }, r.name)))
+          : null);
+    });
+    return h('section', {},
+      h('h2', {}, `🧠 ${p.name}님의 최종 추리`),
+      h('p', { class: 'sub' }, '숙제마다 했는지 고르고, 안 했다면 이유도 골라요.'),
+      rows,
+      notebookView(p),
+      h('button', { class: 'primary', id: 'submit-guess', disabled: !guessComplete(g), onclick: submitGuess },
+        guessComplete(g) ? '추리 제출!' : '모두 골라야 제출할 수 있어요'));
+  };
+
+  // ---------- 결과 ----------
+  SCREENS.result = function () {
+    const day = state.day;
+    const n = L.doneCount(day);
+    const reasonName = id => L.REASONS.find(r => r.id === id).name;
+    const ranked = L.rankPlayers(state.players.map(p => ({ name: p.name, score: p.score })));
+    const cheer = n === 4 ? '와, 오늘은 완벽한 하루! 시옹이 최고 👍'
+      : n === 0 ? '오늘은 쉬어 가는 날이었나 봐요. 내일은 같이 해 볼까? 💪'
+        : '조금 남았지만 괜찮아요. 남은 건 내일 같이 해요! 😊';
+    const decoyNotes = day.decoys.map(id => ({
+      'pe-mud': '현관 운동화 흙은 사실 체육 시간 때문이었어요.',
+      'phone-english': '휴대폰을 오래 본 건 영어 듣기 숙제 때문이었어요.',
+      'earphones-homerun': '이어폰은 홈런 강의를 들을 때 쓴 거였어요.',
+    })[id]);
+    return h('section', {},
+      h('div', { class: 'hero' }, icon('trophy', 'hero-ic')),
+      h('p', { id: 'headline' }, `시옹이는 오늘 숙제를 ${n}개 했다!`),
+      h('p', { class: 'sub' }, cheer),
+      h('div', { class: 'card' },
+        h('h2', {}, '오늘의 진실'),
+        L.HOMEWORK.map(x => {
+          const t = day.homework[x.id];
+          return h('div', { class: 'truth', 'data-hw': x.id },
+            h('strong', {}, x.name),
+            h('span', {}, t.done ? '⭕ 했다' : `❌ 안 했다 — ${reasonName(t.reason)}${t.topic ? ` (${t.topic})` : ''}`));
+        }),
+        decoyNotes.length ? h('p', { class: 'empty' }, '🪤 헷갈리는 단서: ', decoyNotes.join(' ')) : null),
+      h('div', { class: 'card' },
+        h('h2', {}, '탐정 순위'),
+        ranked.map(r => h('div', { class: 'score-row' + (r.rank === 1 ? ' first' : '') },
+          h('span', {}, `${r.rank}위 ${r.name}`),
+          r.rank === 1 ? h('span', { class: 'title' }, '🏅 오늘의 시옹이 박사') : null,
+          h('strong', {}, `${r.score} / 8점`)))),
+      h('button', { class: 'primary', id: 'again', onclick: newDay }, '같은 탐정들로 새 하루'),
+      h('button', { id: 'home', onclick: () => { state.inGame = false; go('setup'); } }, '처음으로'));
+  };
+
   window.addEventListener('beforeunload', e => {
     if (!state.inGame) return;
     e.preventDefault();

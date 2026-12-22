@@ -112,7 +112,51 @@ async function main() {
   assert.strictEqual(await left(), 0);
   await page.click('#end-turn');
 
-  if (global.__more) await global.__more(page, { screen, noHScroll });
+  // --- 최종 추리 (Task 7) ---
+  const HW = ['english', 'math', 'homerun', 'reading'];
+  async function guessAll(pattern) {
+    await page.click('#reveal');
+    assert.strictEqual(await screen(), 'guess');
+    await noHScroll('guess');
+    assert.ok(await page.locator('#notebook').count(), 'notebook visible in guess');
+    assert.ok(!(await page.isEnabled('#submit-guess')), 'submit disabled initially');
+    for (let i = 0; i < HW.length; i++) {
+      const hw = HW[i];
+      assert.ok(!(await page.isVisible(`.reason[data-hw=${hw}]`)), 'reason hidden before no');
+      if (pattern[i] === 'yes') {
+        await page.click(`.guess[data-hw=${hw}] [data-done=yes]`);
+        assert.ok(!(await page.isVisible(`.reason[data-hw=${hw}]`)), 'reason hidden for yes');
+      } else {
+        await page.click(`.guess[data-hw=${hw}] [data-done=no]`);
+        assert.ok(await page.isVisible(`.reason[data-hw=${hw}]`), 'reason shown for no');
+        assert.ok(!(await page.isEnabled('#submit-guess')), 'submit disabled without reason');
+        await page.click(`.reason[data-hw=${hw}] [data-reason=${pattern[i]}]`);
+      }
+    }
+    assert.ok(await page.isEnabled('#submit-guess'));
+    await page.click('#submit-guess');
+  }
+  await guessAll(['yes', 'hard', 'yes', 'friend']);
+  assert.strictEqual(await screen(), 'handoff');
+  await guessAll(['yes', 'yes', 'phone', 'yes']);
+
+  assert.strictEqual(await screen(), 'result');
+  await noHScroll('result');
+  assert.match((await page.textContent('#headline')).trim(), /^시옹이는 오늘 숙제를 [0-4]개 했다!$/);
+  assert.strictEqual(await page.locator('.truth').count(), 4);
+  assert.strictEqual(await page.locator('.score-row').count(), 2);
+  assert.ok((await page.textContent('[data-screen]')).includes('오늘의 시옹이 박사'));
+
+  const notPrevented = await page.evaluate(() => {
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    return !e.defaultPrevented;
+  });
+  assert.ok(notPrevented, 'no unload guard on result screen');
+
+  await page.click('#again');
+  assert.strictEqual(await screen(), 'handoff');
+  assert.ok((await page.textContent('#app')).includes('엄마'));
 
   assert.deepStrictEqual(external, [], 'external requests');
   assert.deepStrictEqual(errors, [], 'page errors');
