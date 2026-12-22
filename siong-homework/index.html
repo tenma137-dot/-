@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시옹이는 오늘 숙제를 했을까?</title>
+<style>
+:root {
+  --bg: #fff8ec;
+  --card: #ffffff;
+  --ink: #3b2f2a;
+  --muted: #8a7a70;
+  --accent: #ff8a3d;
+  --accent-dark: #e06a1c;
+  --ok: #3aa86b;
+  --no: #e5534b;
+  --line: #f0e2cf;
+  --bubble: #eef6ff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+#app { max-width: 480px; margin: 0 auto; padding: 16px; min-height: 100vh; }
+.screen { display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 1.5rem; margin: 8px 0 0; text-align: center; }
+h2 { font-size: 1.2rem; margin: 0; }
+.sub { color: var(--muted); text-align: center; margin: 0; font-size: .95rem; }
+.card {
+  background: var(--card); border-radius: 16px; padding: 14px;
+  box-shadow: 0 2px 0 var(--line); border: 1px solid var(--line);
+}
+.hero { text-align: center; font-size: 3.2rem; line-height: 1; }
+.hero svg { width: 72px; height: 72px; color: var(--accent); }
+label { font-weight: 600; font-size: .95rem; display: block; margin-bottom: 4px; }
+input[type=text], select {
+  width: 100%; font-size: 1rem; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: #fffdf9; color: var(--ink); min-height: 44px;
+}
+.names { display: flex; flex-direction: column; gap: 8px; }
+button {
+  font: inherit; font-weight: 700; border: none; border-radius: 12px; cursor: pointer;
+  min-height: 44px; padding: 10px 14px; color: var(--ink); background: #f3e7d6;
+}
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: var(--accent); color: #fff; font-size: 1.1rem; min-height: 52px; }
+button.primary:active:not(:disabled) { background: var(--accent-dark); }
+button.link { background: none; color: var(--muted); text-decoration: underline; font-weight: 500; }
+.error { color: var(--no); font-weight: 600; margin: 0; text-align: center; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row > * { flex: 1; }
+.center { text-align: center; }
+
+/* 가림 화면 */
+.handoff { min-height: 70vh; justify-content: center; }
+.handoff .who { font-size: 2rem; font-weight: 800; text-align: center; color: var(--accent-dark); }
+#reveal { min-height: 120px; font-size: 1.2rem; }
+
+/* 조사 */
+.turn-head { display: flex; justify-content: space-between; align-items: center; }
+.badge { background: var(--accent); color: #fff; border-radius: 999px; padding: 4px 12px; font-weight: 800; }
+.places { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.place { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--card); border: 2px solid var(--line); min-height: 88px; }
+.place .ic svg { width: 36px; height: 36px; color: var(--accent-dark); }
+.place .ic { font-size: 1.8rem; line-height: 1; }
+.place.seen { background: #f6efe5; }
+.ask-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.result-box { border-left: 4px solid var(--accent); }
+.clue { margin: 6px 0; }
+.bubble { background: var(--bubble); border-radius: 14px; padding: 10px 12px; margin: 6px 0; }
+.bubble.q { background: #fff1e3; }
+#notebook { display: flex; flex-direction: column; gap: 6px; }
+.note { font-size: .92rem; padding: 8px 10px; background: #fffdf6; border: 1px dashed var(--line); border-radius: 10px; }
+.note .where { color: var(--muted); font-size: .8rem; display: block; }
+.empty { color: var(--muted); font-size: .9rem; }
+
+/* 추리 */
+.guess { display: flex; flex-direction: column; gap: 8px; }
+.guess .opts, .reason { display: flex; gap: 6px; flex-wrap: wrap; }
+.guess .opts button { flex: 1; }
+.reason button { flex: 1 1 45%; font-size: .9rem; }
+button.sel-yes { background: var(--ok); color: #fff; }
+button.sel-no { background: var(--no); color: #fff; }
+button.sel { background: var(--accent); color: #fff; }
+
+/* 결과 */
+#headline { font-size: 1.4rem; font-weight: 800; text-align: center; color: var(--accent-dark); margin: 0; }
+.truth { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.truth:last-child { border-bottom: none; }
+.score-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.score-row:last-child { border-bottom: none; }
+.score-row .title { color: var(--accent-dark); font-weight: 800; font-size: .9rem; }
+.score-row.first { font-size: 1.1rem; }
+.mini svg { width: 22px; height: 22px; vertical-align: middle; color: var(--accent-dark); }
+.credits li { margin-bottom: 4px; word-break: break-all; }
+
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// 생성 파일: npm run icons. 아이콘 출처 game-icons.net (CC BY 3.0)
+globalThis.SiongIcons = {
+ "desk": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M104.998 104.998v110.004h206.004V104.998H104.998zm288 112v46.004h30.004v-46.004h-30.004zm-194.512 16l-8.668 26.004h36.364l-8.668-26.004h-19.028zm-157.488 44v18.004h430.004v-18.004H40.998zm14.004 36V496h17.996V371.729l58.73-58.731h-25.453l-33.277 33.277v-33.277H55.002zm289.996 0v46.004h94.004v-46.004h-94.004zM394.271 320a10.272 8 0 0 1 10.272 8 10.272 8 0 0 1-10.272 8A10.272 8 0 0 1 384 328a10.272 8 0 0 1 10.271-8zm-49.273 56.998v46.004h94.004v-46.004h-94.004zM394.271 384a10.272 8 0 0 1 10.272 8 10.272 8 0 0 1-10.272 8A10.272 8 0 0 1 384 392a10.272 8 0 0 1 10.271-8zm-49.273 56.998v46.004h94.004v-46.004h-94.004zM394.271 448a10.272 8 0 0 1 10.272 8 10.272 8 0 0 1-10.272 8A10.272 8 0 0 1 384 456a10.272 8 0 0 1 10.271-8z\"/></svg>",
+ "laptop": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M73 25v238h366V25H283v16h140v192H89V41h140V25H73zm174 0v16h18V25h-18zM107 59v156h298V59H107zM71.03 281l-43.5 174H484.5L441 281h-29.9l20 96h-99.6l16 64H163.8l20-64H80.93l19.97-96H71.03zm48.27 0l-2.9 14H147l2.3-14h-30zm48.4 0l-2.3 14h30.7l1.7-14h-30.1zm48.2 0l-1.7 14H247v-14h-31.1zm49.1 0v14h32.8l-1.7-14H265zm49.2 0l1.7 14h30.7l-2.3-14h-30.1zm48.5 0l2.3 14h30.6l-2.9-14h-30zm-250 32l-3 14h31.9l2.4-14h-31.3zm49.7 0l-2.4 14h32.1l1.7-14h-31.4zm49.5 0l-1.7 14H247v-14h-35.1zm53.1 0v14h36.8l-1.7-14H265zm53.2 0l1.7 14H352l-2.4-14h-31.4zm49.8 0l2.4 14h31.9l-3-14H368zm-262 32l-2.9 14h33.2l2.3-14H106zm51 0l-2.3 14h33.4l1.7-14H157zm50.9 0l-1.7 14H247v-14h-39.1zm57.1 0v14h40.8l-1.7-14H265zm57.2 0l1.7 14h33.4l-2.3-14h-32.8zm51.2 0l2.3 14h33.2l-2.9-14h-32.6zm-170.8 32l-14.4 46h136.3L313 377H202.6zM28 473v18h456v-18H28z\"/></svg>",
+ "bookshelf": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M169 57v430h78V57h-78zM25 105v190h46V105H25zm158 23h18v320h-18V128zm128.725 7.69l-45.276 8.124 61.825 344.497 45.276-8.124-61.825-344.497zM89 153v270h62V153H89zm281.502 28.68l-27.594 11.773 5.494 12.877 27.594-11.773-5.494-12.877zm12.56 29.433l-27.597 11.772 5.494 12.877 27.593-11.772-5.492-12.877zm12.555 29.434l-27.594 11.77 99.674 233.628 27.594-11.773-99.673-233.625zM25 313v30h46v-30H25zm190 7h18v128h-18V320zM25 361v126h46V361H25zm64 80v46h62v-46H89z\"/></svg>",
+ "shoe": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M135.6 38.35l-17 6.17c6.2 16.99 9.1 34.17 2.3 51.32 4.5 4.76 8.9 9.46 13.3 14.06 12.5-24.41 9.2-50.15 1.4-71.55zm-25.8 71.95c-6.8 2.6-12.82 5.9-18.27 9.7 27.17 29.8 50.17 61.6 63.77 92.1 12.7 28.7 17.4 57.3 7.2 81.1l219.8 158.9c27.5-1.4 45.3-8.1 57.5-17.5 12.8-9.8 20.1-22.9 25.4-38.4-2.9-3.2-6.1-6.3-9.6-9.4-25.7 4.5-48.2-.6-66.9-12.4-19.5-12.2-34.8-31.1-47.8-53-24.5-41.3-41-94-57.7-137.5-44.5 4.5-77.1-1.7-102.7-14.2-30.6-15-50.7-38.1-70.7-59.4zm-31.92 21.5c-4.57 4.9-8.65 10.3-12.34 16.1-10.56 16.7-17.8 37-23.99 57.9l105.85 76.5c5.7-17.1 2.3-38.5-8.6-62.9-12.5-27.9-34.6-58.6-60.92-87.6zm238.92 47c-5.2 1-10.2 1.9-15.2 2.7 3.7 9.7 7.4 19.7 11.1 29.8l26 13.1c-6.9-16.1-13.7-31.5-21.9-45.6zm-285.29 42c-2.72 2.9-4.48 5.9-5.39 9-1.23 4-1.07 8.4 1.01 13.8L266 398c21.8 14 41.4 25.6 59.2 35.1zm290.29 15.3c6.9 18.3 14.2 36.4 22.3 53.1l33.2 14.7c-11.2-18.1-19.8-36.1-27.5-53.7zm36.2 78.8c11.7 19.2 25 34.7 40.3 44.3 11 6.9 22.9 10.9 36.8 11.3-14.8-12.4-27.1-25.2-37.6-38.2zm119.8 98.4c-5.9 13.3-14.2 25.8-27 35.6-11.4 8.7-26 15.2-44.7 18.6 17.5 4.9 31.2 6.5 41.6 6.1 14.9-.6 23.4-4.7 28.6-8.8 5.2-4.1 7.2-8.2 8.1-10.2 3.5-7.8 3.2-19.9-2.5-33.3-1.1-2.6-2.5-5.3-4.1-8z\"/></svg>",
+ "phone": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M160 32c-16 0-32 16-32 32v384c0 16 16 32 32 32h192c16 0 32-16 32-32V64c0-16-16-32-32-32H160zm21.68 23h96v18h-96V55zM304 55h32v18h-32V55zM154 96h204v320H154V96zm70 342h63.984c16 0 16 16 16 16v6H208v-6s0-16 16-16z\"/></svg>",
+ "talk": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M211.313 21.094c-51.776 0-98.754 12.252-133.5 32.718C43.066 74.28 19.874 103.78 19.874 137.69c0 33.54 22.692 62.81 56.813 83.25L48.156 327.094l96.97-79.844c20.65 4.58 42.924 7.063 66.186 7.063 51.776 0 98.786-12.252 133.532-32.72 34.746-20.466 57.937-49.997 57.937-83.905s-23.19-63.41-57.936-83.875c-34.746-20.467-81.756-32.72-133.53-32.72zm0 18.687c48.8 0 92.866 11.77 124.03 30.126 31.165 18.357 48.75 42.447 48.75 67.78 0 25.338-17.585 49.457-48.75 67.814-31.164 18.357-75.23 30.125-124.03 30.125S118.445 223.857 87.28 205.5c-31.163-18.357-48.718-42.476-48.718-67.813 0-25.336 17.555-49.424 48.72-67.78C118.445 51.55 162.51 39.78 211.31 39.78zM96.53 89.938v18.688h93.126V89.937H96.53zm111.814 0v18.688h28.094V89.937h-28.094zm46.78 0v18.688h71.97V89.937h-71.97zM96.532 129.844v18.72h29.657v-18.72H96.53zm48.345 0v18.72h65.938v-18.72h-65.938zm84.656 0v18.72h38.095v-18.72H229.53zm56.782 0v18.72h40.782v-18.72h-40.78zM96.532 166.78v18.69h70.874v-18.69H96.53zm89.562 0v18.69h57.03v-18.69h-57.03zm75.72 0l-.002 18.69h65.282v-18.69h-65.28zm92.342 90.25c-74.88 0-135.594 41.762-135.594 93.283 0 51.52 60.716 93.28 135.594 93.28 18.23 0 35.623-2.48 51.5-6.968l68.53 51.156-24.873-71.03c24.947-16.918 40.437-40.432 40.437-66.438 0-51.518-60.714-93.28-135.594-93.28zm-70.344 42.345h32.907v18.688H283.81v-18.688zm51.594 0h90.344v18.688h-90.344v-18.688zm-78.97 41.75h78.314v18.688h-78.313v-18.688zm97.002 0h20.968v18.688h-20.97l.002-18.688zm39.656 0h51v18.688h-51v-18.688zm-109.28 39h79.06v18.688h-79.062v-18.688zm97.748 0h44.188v18.688h-44.188v-18.688z\"/></svg>",
+ "book": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M149.688 85.625c-1.234.005-2.465.033-3.72.063-33.913.806-75.48 10.704-127.25 33.718V362.78c60.77-28.82 106.718-37.067 144.22-33.092 33.502 3.55 59.685 16.66 83.562 31.187v-242.97c-23.217-17.744-50.195-30.04-85.97-32-3.52-.192-7.142-.296-10.843-.28zm211.968 0c-3.7-.016-7.322.088-10.844.28-35.773 1.96-62.75 14.256-85.968 32v242.97c23.876-14.527 50.06-27.637 83.562-31.188 37.502-3.974 83.45 4.272 144.22 33.094V119.407c-51.77-23.014-93.337-32.912-127.25-33.72-1.255-.028-2.486-.056-3.72-.06zm5.72 261.78c-1.038-.002-2.074.017-3.095.033-4.808.075-9.43.37-13.905.843-33.932 3.597-59.603 17.976-85.53 34.44v.28c-6.554-1.99-13.02-2.37-19.408-.97-25.566-16.177-51.003-30.202-84.468-33.75-5.595-.592-11.44-.883-17.564-.842-32.04.213-71.833 9.778-124.687 35.937v42.53c60.77-28.823 106.714-37.067 144.218-33.092 18.545 1.965 34.837 6.845 49.75 13.28-4.682 6.064-9.308 13.268-13.875 21.688h117.156c-5.93-8.22-11.798-15.414-17.626-21.56 14.996-6.503 31.39-11.43 50.062-13.408 37.503-3.974 83.448 4.27 144.22 33.094v-42.53c-53.16-26.31-93.115-35.863-125.25-35.97z\"/></svg>",
+ "notebook": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M131.3 20.35c-14.6.1-28.1 10-31.93 24.82-2.33 9.13-.55 18.4 4.13 25.84-7.67 4.26-13.69 11.53-16.03 20.66-2.32 9.13-.56 18.33 4.1 25.83a32.687 32.687 0 0 0-15.96 20.6c-2.34 9.1-.54 18.4 4.18 25.8-7.72 4.3-13.75 11.5-16.09 20.7-2.33 9.1-.54 18.4 4.19 25.8-7.72 4.3-13.75 11.5-16.09 20.7-2.34 9.1-.54 18.4 4.18 25.8-7.72 4.3-13.75 11.5-16.08 20.7-2.34 9.1-.54 18.4 4.18 25.8-7.72 4.3-13.75 11.5-16.09 20.7-2.35 9.2-.51 18.5 4.3 26a32.915 32.915 0 0 0-16.28 20.8c-4.48 17.5 6.25 35.6 23.79 40.1l.1-.2 31.71 8.2-1.47 5.7 261.56 67L374 326.5l-22.4 21.2-87.8 26.5 15.5-42.5-151.7-38.8 4.4-17.4 153.5 39.3 9.7-26.7 15.3-14.4-167-42.8 4.4-17.4 178 45.6 39.6-37.4-206.1-52.8 4.4-17.4L380.7 207l-.1.4 31.5-29.8 18.3-71.4-261.6-67.04-4.8 18.66c2.2-16.32-8.1-32.27-24.5-36.44-2.7-.7-5.5-1.04-8.2-1.03zm.3 17.99c1.2 0 2.4.19 3.5.48 8.1 2.09 12.9 10.13 10.8 18.27l17.2 4.4-11 42.81c2.2-16.35-8.2-32.26-24.5-36.43l-.6-.15c-7.8-2.34-12.2-10.15-10.2-18.07 1.7-6.61 7.3-11 13.7-11.3h1.1zm-11.9 46.51c.9 0 1.9.14 2.9.36l.6.15c8.1 2.08 12.9 10.12 10.8 18.24l17.2 4.4-11 43c2.4-16.4-8-32.6-24.4-36.7-.7-.2-1.3-.4-1.9-.5-7-2.7-10.9-10.1-9-17.62 1.7-6.97 7.9-11.45 14.8-11.29zm59.9 4.59 217 55.66-4.4 17.4-217-55.6zm-72.9 41.86h1.3c.5 0 .9 0 1.4.1.6.2 1.2.3 1.8.5l.1-.2c8.1 2.1 12.9 10.1 10.8 18.3l17.2 4.4-11 43c2.3-16.3-8.1-32.4-24.4-36.6-8.18-2.1-12.94-10.1-10.85-18.3 1.69-6.6 7.25-10.9 13.65-11.2zM465.4 152l-10.2 9.6 31.6 33.5 10.2-9.6zm-23.3 22L315.7 293.5l31.5 33.5 126.5-119.5zm-347.23 3.7c1.48 0 3 .1 4.53.5 8.1 2.1 12.9 10.1 10.8 18.3l17.2 4.4-11 43c2.3-16.4-8.1-32.4-24.44-36.6-8.14-2.1-12.9-10.1-10.82-18.3 1.7-6.6 7.32-11 13.73-11.3zm-11.91 46.5c1.48 0 3 .1 4.53.5 8.14 2.1 12.91 10.1 10.81 18.3l17.2 4.4-11 42.9c2.3-16.3-8.1-32.3-24.45-36.5-8.14-2.1-12.89-10.1-10.81-18.3 1.69-6.6 7.31-11 13.72-11.3zm-11.9 46.5c1.48 0 3 .1 4.53.5 8.13 2.1 12.89 10.1 10.81 18.3l17.2 4.3-10.94 42.8c2.16-16.3-8.25-32.1-24.51-36.3-8.14-2.1-12.9-10.1-10.82-18.3 1.7-6.6 7.32-11 13.73-11.3zm235.34 39.2L293 346.6l37.4-11.3zm-247.25 7.3c1.48 0 3 .1 4.53.5 8.14 2.1 12.9 10.1 10.81 18.3l17.21 4.3-11 43c2.1-16.2-8.3-32-24.53-36.2l.1-.3c-8.16-2.1-12.92-10.1-10.84-18.3 1.69-6.6 7.31-11 13.72-11.3zm56.95 20.3L333.2 393l-4.4 17.4-217.1-55.5zM47.18 364c1.48 0 3 .1 4.52.5 8.14 2.1 12.9 10.1 10.82 18.3l17.2 4.3-3.69 14.4-31.92-8.2v.2c-8.01-2.2-12.67-10.1-10.61-18.2 1.7-6.6 7.32-11 13.73-11.3z\"/></svg>",
+ "headphones": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M256 51c-54.994 0-107.32 25.053-148.22 66.826l16.525 8.264C163.22 88.012 210.558 65 256 65c45.45 0 92.803 22.997 131.725 61.074l16.496-8.248C363.32 76.053 310.995 51 256 51zM95.178 131.652C54.13 180.022 27.215 246.514 25.195 321h14.022c2.225-70.647 30.325-133.29 69.992-178.906.695-.8 1.403-1.583 2.106-2.373l-16.138-8.068zm321.644 0l-16.107 8.055c.692.778 1.39 1.548 2.076 2.336C442.46 187.646 470.56 250.29 472.784 321h14.022c-2.02-74.486-28.935-140.978-69.983-189.348zM128.042 262.8c-3.485-.013-6.98 1.078-7.042 3.415V458c0 4 14 4 14 0V266c0-2.074-3.473-3.19-6.96-3.2zm255.917 0c-3.487.01-6.96 1.126-6.96 3.2v192c0 4 14 4 14 0V266.215c-.06-2.337-3.557-3.428-7.04-3.416zM103 275.73c-15.623 2.393-25.644 11.16-33.133 24.64C61.022 316.294 57 339 57 362s4.022 45.707 12.867 61.63c7.49 13.48 17.51 22.247 33.133 24.64V275.73zm306 0v172.54c15.623-2.393 25.644-11.16 33.133-24.64C450.978 407.706 455 385 455 362s-4.022-45.707-12.867-61.63c-7.49-13.48-17.51-22.247-33.133-24.64zM25 339v46h14v-46H25zm448 0v46h14v-46h-14z\"/></svg>",
+ "house": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M256 19.27L25.637 249.638 19.27 256 32 268.73l6.363-6.367L256 44.727l217.637 217.636L480 268.73 492.73 256l-6.367-6.363zM96 48v107.273l64-64.002V48zm160 20.727l-192 192V486h64V320h96v166h224V260.727zM288 320h96v80h-96z\"/></svg>",
+ "trophy": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M256.156 21.625c-45.605 0-86.876 2.852-117.22 7.563-15.17 2.355-27.554 5.11-36.874 8.53-4.66 1.71-8.568 3.515-11.968 6.094-3.238 2.457-6.65 6.36-6.97 11.75h-.75c0 10.08.362 20.022 1.064 29.813H57.53c-.12-7.952.003-15.922.376-23.875l-26.812-6.28C22.55 161.892 64.1 265.716 140.564 339.655l15.655-29.594c-4.198-3.477-8.25-7.063-12.157-10.75 5.846-6.112 12.293-11.76 19.28-16.843 13.468 13.172 28.182 23.565 43.813 30.655 22.114 17.744 8.053 29.368-23.5 36.25 58.863 10.6 38.948 62.267-14.125 92.313-2.14.27-4.256.523-6.28.812-12.047 1.718-21.876 3.71-29.406 6.25-3.765 1.27-6.958 2.6-9.906 4.656-2.95 2.055-6.626 5.705-6.626 11.406 0 5.702 3.677 9.32 6.626 11.375 2.948 2.055 6.14 3.387 9.906 4.657 7.53 2.54 17.36 4.532 29.406 6.25 24.094 3.436 56.784 5.53 92.906 5.53 36.123 0 68.812-2.094 92.906-5.53 12.048-1.718 21.877-3.71 29.407-6.25 3.764-1.27 6.957-2.602 9.905-4.656 2.948-2.055 6.625-5.674 6.625-11.375 0-5.702-3.677-9.352-6.625-11.407-2.948-2.055-6.14-3.387-9.906-4.656-7.53-2.54-17.36-4.532-29.408-6.25-2.013-.287-4.12-.544-6.25-.813-53.076-30.045-72.99-81.71-14.125-92.312-31.568-6.886-45.63-18.522-23.468-36.28 15.74-7.15 30.547-17.655 44.092-30.97 6.648 4.773 12.84 10.038 18.47 15.72-4.105 4.172-8.338 8.257-12.72 12.217l16.188 29.594c79.118-71.955 116.195-179.53 110.03-285l-27.342 7.97c.45 7.61.64 15.19.562 22.75h-25.594c.702-9.792 1.063-19.735 1.063-29.814h-.75c-.323-5.39-3.763-9.293-7-11.75-3.402-2.58-7.31-4.383-11.97-6.093-9.32-3.422-21.704-6.177-36.875-8.532-30.342-4.71-71.613-7.563-117.22-7.563zm0 18.688c44.822 0 85.426 2.854 114.344 7.343 14.46 2.245 26.06 4.932 33.313 7.594 1.04.382 1.775.75 2.625 1.125-.85.375-1.58.742-2.625 1.125-7.252 2.662-18.854 5.38-33.313 7.625-28.918 4.49-69.522 7.344-114.344 7.344-44.82 0-85.425-2.855-114.344-7.345-14.46-2.245-26.06-4.963-33.312-7.625-1.05-.386-1.77-.748-2.625-1.125.853-.376 1.577-.74 2.625-1.125 7.252-2.662 18.853-5.35 33.313-7.594 28.918-4.49 69.522-7.343 114.343-7.343zm-197.25 71.874H86.25c8.057 57.878 28.23 108.83 56.188 146.25-6.974 5.74-13.407 11.968-19.188 18.688-38.648-46.456-59.042-104.647-64.344-164.938zm367.188 0h27C447.51 171.82 425.336 228.34 388.03 275c-5.44-6.055-11.406-11.73-17.842-16.97 27.81-37.38 47.873-88.175 55.906-145.842z\"/></svg>"
+};
+globalThis.SiongIconCredits = [
+ {
+  "key": "desk",
+  "author": "Delapouite",
+  "url": "https://game-icons.net/1x1/delapouite/desk.html"
+ },
+ {
+  "key": "laptop",
+  "author": "Delapouite",
+  "url": "https://game-icons.net/1x1/delapouite/laptop.html"
+ },
+ {
+  "key": "bookshelf",
+  "author": "Delapouite",
+  "url": "https://game-icons.net/1x1/delapouite/bookshelf.html"
+ },
+ {
+  "key": "shoe",
+  "author": "Delapouite",
+  "url": "https://game-icons.net/1x1/delapouite/running-shoe.html"
+ },
+ {
+  "key": "phone",
+  "author": "Delapouite",
+  "url": "https://game-icons.net/1x1/delapouite/smartphone.html"
+ },
+ {
+  "key": "talk",
+  "author": "Lorc",
+  "url": "https://game-icons.net/1x1/lorc/conversation.html"
+ },
+ {
+  "key": "book",
+  "author": "Lorc",
+  "url": "https://game-icons.net/1x1/lorc/open-book.html"
+ },
+ {
+  "key": "notebook",
+  "author": "Delapouite",
+  "url": "https://game-icons.net/1x1/delapouite/notebook.html"
+ },
+ {
+  "key": "headphones",
+  "author": "Delapouite",
+  "url": "https://game-icons.net/1x1/delapouite/headphones.html"
+ },
+ {
+  "key": "house",
+  "author": "Delapouite",
+  "url": "https://game-icons.net/1x1/delapouite/house.html"
+ },
+ {
+  "key": "trophy",
+  "author": "Lorc",
+  "url": "https://game-icons.net/1x1/lorc/trophy.html"
+ }
+];
+
+</script>
+<script>
+// 시옹이는 오늘 숙제를 했을까? — 게임 로직 (DOM 없음, 브라우저/Node 공용)
+(function () {
+  'use strict';
+
+  const HOMEWORK = [
+    { id: 'english', name: '영어' },
+    { id: 'math', name: '수학' },
+    { id: 'homerun', name: '홈런' },
+    { id: 'reading', name: '독서' },
+  ];
+
+  const REASONS = [
+    { id: 'friend', name: '친구랑 놀기', topics: ['축구', '놀이터', '술래잡기'] },
+    { id: 'hard', name: '어려워서', topics: [] },
+    { id: 'phone', name: '휴대폰', topics: ['게임', '유튜브 영상'] },
+    { id: 'music', name: '음악', topics: ['노래', '춤'] },
+  ];
+
+  const DIFFICULTY = {
+    easy: { name: '쉬움', decoys: 0, bluffRate: 0, happyRambleRate: 0 },
+    normal: { name: '보통', decoys: 1, bluffRate: 0.2, happyRambleRate: 0 },
+    hard: { name: '어려움', decoys: 2, bluffRate: 0.4, happyRambleRate: 0.3 },
+  };
+
+  // 하루에 완료한 숙제 개수(0~4)의 가중치: 극단(0개, 4개)은 드물게
+  const DONE_COUNT_WEIGHTS = [0.05, 0.2, 0.35, 0.3, 0.1];
+
+  // mulberry32
+  function createRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+
+  function shuffle(rng, arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function weightedIndex(rng, weights) {
+    let r = rng() * weights.reduce((s, w) => s + w, 0);
+    for (let i = 0; i < weights.length; i++) {
+      r -= weights[i];
+      if (r < 0) return i;
+    }
+    return weights.length - 1;
+  }
+
+  function generateDay(rng, difficultyId) {
+    const count = weightedIndex(rng, DONE_COUNT_WEIGHTS);
+    const doneIds = new Set(shuffle(rng, HOMEWORK.map(h => h.id)).slice(0, count));
+    const homework = {};
+    for (const h of HOMEWORK) {
+      if (doneIds.has(h.id)) {
+        homework[h.id] = { done: true };
+      } else {
+        const r = pick(rng, REASONS);
+        homework[h.id] = { done: false, reason: r.id, topic: r.topics.length ? pick(rng, r.topics) : null };
+      }
+    }
+    return { difficulty: difficultyId, homework, decoys: [] };
+  }
+
+  const doneCount = day => Object.values(day.homework).filter(h => h.done).length;
+
+  // ---------- 장소와 단서 ----------
+  const PLACES = [
+    { id: 'desk', name: '책상', icon: 'desk' },
+    { id: 'homerun', name: '홈런 학습기', icon: 'laptop' },
+    { id: 'bookshelf', name: '책장', icon: 'bookshelf' },
+    { id: 'entrance', name: '현관', icon: 'shoe' },
+    { id: 'living', name: '거실', icon: 'phone' },
+    { id: 'ask', name: '시옹이에게 묻기', icon: 'talk' },
+  ];
+
+  const hasReason = (day, reasonId) => Object.values(day.homework).some(h => !h.done && h.reason === reasonId);
+  const topicOf = (day, reasonId) => {
+    const h = Object.values(day.homework).find(x => !x.done && x.reason === reasonId);
+    return h ? h.topic : null;
+  };
+
+  // 헷갈리는 단서: mislead 단서는 진짜 신호처럼 보이고, resolve 단서가 다른 장소에서 진실을 알려준다
+  const DECOYS = [
+    {
+      id: 'pe-mud', misleadPlace: 'entrance', resolvePlace: 'desk',
+      eligible: day => !hasReason(day, 'friend'),
+      mislead: '운동화에 흙이 잔뜩 묻어 있다. 밖에서 뛰어놀았나?',
+      resolve: '알림장: "오늘 체육 — 운동장 달리기 🏃"',
+    },
+    {
+      id: 'phone-english', misleadPlace: 'living', resolvePlace: 'desk',
+      eligible: day => !hasReason(day, 'phone') && day.homework.english.done,
+      mislead: '휴대폰 오늘 사용 시간: 2시간 5분. 꽤 오래 봤는데?',
+      resolve: '영어 단어장 귀퉁이: "휴대폰으로 듣기 숙제 ✔"',
+    },
+    {
+      id: 'earphones-homerun', misleadPlace: 'living', resolvePlace: 'homerun',
+      eligible: day => !hasReason(day, 'music') && day.homework.homerun.done,
+      mislead: '거실 탁자 위에 이어폰이 놓여 있다. 음악을 들었나?',
+      resolve: '학습 기록: "강의 듣기 — 이어폰 연결됨 🎧"',
+    },
+  ];
+
+  function chooseDecoys(rng, day, max) {
+    const chosen = [];
+    for (const d of shuffle(rng, DECOYS)) {
+      if (chosen.length >= max) break;
+      // 같은 장소를 두 번 속이지 않도록 (거실 단서 충돌 방지)
+      if (d.eligible(day) && !chosen.some(c => c.misleadPlace === d.misleadPlace)) chosen.push(d);
+    }
+    return chosen.map(d => d.id);
+  }
+
+  const _generateDayBase = generateDay;
+  function generateDayWithDecoys(rng, difficultyId) {
+    const day = _generateDayBase(rng, difficultyId);
+    day.decoys = chooseDecoys(rng, day, DIFFICULTY[difficultyId].decoys);
+    day.homerunProgress = pick(rng, [0, 20, 40, 60]);
+    return day;
+  }
+
+  function workbookClue(day, hwId, label) {
+    const h = day.homework[hwId];
+    if (h.done) return { text: `${label}: 오늘 페이지에 동그라미 채점 표시가 있다 ⭕`, signal: `${hwId}:done` };
+    if (h.reason === 'hard') {
+      return { text: `${label}: 반쯤 풀다 멈춘 페이지, 옆에 구겨진 연습장 📄`, signal: `${hwId}:not-done:hard` };
+    }
+    return { text: `${label}: 오늘 페이지가 새것처럼 깨끗하다`, signal: `${hwId}:not-done` };
+  }
+
+  function investigate(day, placeId) {
+    const clues = [];
+    const add = (text, signal) => clues.push({ place: placeId, text, signal });
+    const decoysAt = (field) => day.decoys.map(id => DECOYS.find(d => d.id === id)).filter(d => d[field] === placeId);
+    const hw = day.homework;
+
+    if (placeId === 'desk') {
+      for (const [id, label] of [['math', '수학 문제집'], ['english', '영어 단어장']]) {
+        const c = workbookClue(day, id, label);
+        add(c.text, c.signal);
+      }
+    } else if (placeId === 'homerun') {
+      const h = hw.homerun;
+      if (h.done) add('오늘 진도: 100% 완료 ✅', 'homerun:done');
+      else if (h.reason === 'hard') add('오늘 진도: 40%… 같은 문제에서 여러 번 멈춘 기록이 있다', 'homerun:not-done:hard');
+      else add(`오늘 진도: ${day.homerunProgress || 0}%`, 'homerun:not-done');
+    } else if (placeId === 'bookshelf') {
+      const h = hw.reading;
+      if (h.done) add('책갈피가 어제보다 한참 뒤쪽에 꽂혀 있다 📖', 'reading:done');
+      else if (h.reason === 'hard') add('책갈피는 그대로, 어려운 단어에 물음표 포스트잇이 붙어 있다', 'reading:not-done:hard');
+      else add('책갈피가 어제 그 자리 그대로다', 'reading:not-done');
+    } else if (placeId === 'entrance') {
+      if (hasReason(day, 'friend')) {
+        add(`흙 묻은 운동화, 그리고 주머니에서 나온 쪽지: "내일도 ${topicOf(day, 'friend')} 하자!"`, 'friend');
+      } else if (!decoysAt('misleadPlace').length) {
+        add('운동화가 가지런히 놓여 있다', 'entrance:clean');
+      }
+    } else if (placeId === 'living') {
+      if (hasReason(day, 'phone')) add('휴대폰 오늘 사용 시간: 2시간 47분, 충전기가 아직 따뜻하다 📱', 'phone');
+      if (hasReason(day, 'music')) add(`소파 위에 이어폰, 재생 목록에 ${topicOf(day, 'music')} 플레이리스트가 반복 재생됐다 🎵`, 'music');
+      if (!hasReason(day, 'phone') && !hasReason(day, 'music') && !decoysAt('misleadPlace').length) {
+        add('휴대폰 오늘 사용 시간: 20분. 거실은 조용하다', 'living:clean');
+      }
+    }
+    for (const d of decoysAt('misleadPlace')) add(d.mislead, 'decoy:' + d.id);
+    for (const d of decoysAt('resolvePlace')) add(d.resolve, 'resolve:' + d.id);
+    return clues;
+  }
+
+  // ---------- 시옹이에게 묻기 ----------
+  const QUESTIONS = {
+    english: '시옹아, 오늘 영어 숙제 다 했어?',
+    math: '시옹아, 오늘 수학 숙제 다 했어?',
+    homerun: '시옹아, 오늘 홈런 다 했어?',
+    reading: '시옹아, 오늘 책 읽었어?',
+  };
+
+  // 숙제별 구체적인 대답 (했을 때)
+  const CONCRETE = {
+    english: ['응! 단어 20개 외우고 듣기까지 했어.', '했지~ 오늘은 동물 단어였어. elephant!', '응, 3과 끝냈어. 문장 따라 읽기도 했어.'],
+    math: ['응, 분수 나오는 데까지 다 풀었어.', '했어! 마지막 문제 좀 어려웠는데 풀었어.', '응, 오늘 거 두 장 다 했어.'],
+    homerun: ['응, 홈런 오늘 거 다 했어! 3단원이었어.', '했지~ 퀴즈도 다 맞았어!', '응, 강의 보고 문제까지 다 했어.'],
+    reading: ['응! 오늘 두 챕터 읽었어. 주인공이 숲에 들어갔어.', '읽었어~ 30쪽까지 갔어.', '응, 이제 거의 반 읽었어.'],
+  };
+
+  // 논 이야기 (topic 반드시 포함)
+  const RAMBLE = [
+    t => `음… 근데 있잖아, 오늘 ${t} 진짜 재밌었어! 처음엔 별로였는데 하다 보니까 완전 빠져서, 그리고 또…`,
+    t => `아 맞다! ${t} 얘기 들어볼래? 오늘 내가 진짜 대박이었거든. 막 이렇게 했는데 다들 놀랐어!`,
+    t => `그거? 응… 그런데 오늘 ${t} 말이야, 내일 또 하기로 했어. 그게 어떻게 됐냐면…`,
+  ];
+
+  // 엉뚱한 말 (어려워서 못 했을 때)
+  const OFFTOPIC = [
+    '근데 오늘 급식에 돈가스 나왔어! 소스가 엄청 많았어.',
+    '어… 근데 고양이는 왜 상자를 좋아할까?',
+    '아 그거… 근데 오늘 하늘에 구름이 공룡 모양이었어!',
+    '음… 내일 비 온대? 우산 어디 있지?',
+  ];
+
+  // 둘러대기 (안 했는데 그럴듯하게)
+  const BLUFF = ['응… 거의 다 했어!', '응! 했…지? 응, 했어.', '어어, 그거 아까 했어~'];
+
+  function askSiong(day, homeworkId, rng) {
+    const conf = DIFFICULTY[day.difficulty] || DIFFICULTY.normal;
+    const h = day.homework[homeworkId];
+    const question = QUESTIONS[homeworkId];
+    if (h.done) {
+      const base = pick(rng, CONCRETE[homeworkId]);
+      if (conf.happyRambleRate > 0 && rng() < conf.happyRambleRate) {
+        const topics = REASONS.flatMap(r => r.topics);
+        return { question, answer: `${base} ${pick(rng, RAMBLE)(pick(rng, topics))}`, kind: 'concrete+ramble' };
+      }
+      return { question, answer: base, kind: 'concrete' };
+    }
+    if (conf.bluffRate > 0 && rng() < conf.bluffRate) return { question, answer: pick(rng, BLUFF), kind: 'bluff' };
+    if (h.topic) return { question, answer: pick(rng, RAMBLE)(h.topic), kind: 'ramble' };
+    return { question, answer: pick(rng, OFFTOPIC), kind: 'offtopic' };
+  }
+
+  // ---------- 채점 ----------
+  function scoreGuess(day, guess) {
+    const perHomework = {};
+    let total = 0;
+    for (const h of HOMEWORK) {
+      const truth = day.homework[h.id], g = guess[h.id];
+      const doneCorrect = !!g && g.done === truth.done;
+      const reasonCorrect = doneCorrect && !truth.done && g.reason === truth.reason;
+      perHomework[h.id] = { doneCorrect, reasonCorrect };
+      total += (doneCorrect ? 1 : 0) + (reasonCorrect ? 1 : 0);
+    }
+    return { total, perHomework };
+  }
+
+  function rankPlayers(list) {
+    const sorted = list.slice().sort((a, b) => b.score - a.score); // stable: 동점은 입력 순서 유지
+    return sorted.map(p => ({ ...p, rank: 1 + sorted.filter(q => q.score > p.score).length }));
+  }
+
+  const api = {
+    HOMEWORK, REASONS, DIFFICULTY, PLACES, DECOYS,
+    createRng, generateDay: generateDayWithDecoys, doneCount, investigate, askSiong, scoreGuess, rankPlayers,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  globalThis.SiongLogic = api;
+})();
+
+</script>
+<script>
+// 시옹이는 오늘 숙제를 했을까? — 화면
+(function () {
+  'use strict';
+  const L = globalThis.SiongLogic;
+  const ICONS = globalThis.SiongIcons || {};
+  const CREDITS = globalThis.SiongIconCredits || [];
+  const ACTIONS_PER_TURN = 3;
+  const MAX_PLAYERS = 5;
+
+  // ---------- DOM 도우미 ----------
+  function h(tag, attrs, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'class') el.className = v;
+      else if (k === 'disabled') el.disabled = !!v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of children.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+  // 아이콘: 생성된 SVG 문자열(신뢰된 빌드 산출물) 또는 이모지
+  function icon(key, cls) {
+    const span = h('span', { class: cls || 'ic', 'aria-hidden': 'true' });
+    const v = ICONS[key] || '';
+    if (v.startsWith('<svg')) span.innerHTML = v; else span.textContent = v;
+    return span;
+  }
+
+  // ---------- 상태 ----------
+  let root;
+  const state = {
+    screen: 'setup',
+    names: ['', ''],
+    difficulty: 'normal',
+    error: '',
+    players: [],      // {name, notes:[], seenPlaces:Set, askedHw:Set, actionsLeft, guess, score}
+    current: 0,
+    phase: 'turns',   // 'turns' | 'guess'
+    day: null,
+    rng: null,
+    lastResult: null, // 마지막 조사 결과 (turn 화면에 표시)
+    inGame: false,
+  };
+
+  function go(screen) {
+    state.screen = screen;
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function render() {
+    root.innerHTML = '';
+    const view = SCREENS[state.screen]();
+    view.setAttribute('data-screen', state.screen);
+    view.classList.add('screen');
+    root.append(view);
+  }
+
+  // ---------- 시작 화면 ----------
+  function validateNames(names) {
+    const trimmed = names.map(n => n.trim());
+    if (trimmed.some(n => !n)) return '빈 이름이 있어요. 이름을 모두 적어 주세요.';
+    if (trimmed.length < 2) return '최소 2명이 필요해요.';
+    if (new Set(trimmed).size !== trimmed.length) return '같은 이름이 있어요. 서로 다르게 적어 주세요.';
+    return '';
+  }
+
+  function startGame() {
+    const err = validateNames(state.names);
+    if (err) { state.error = err; render(); return; }
+    state.error = '';
+    state.players = state.names.map(n => ({ name: n.trim() }));
+    newDay();
+  }
+
+  function newDay() {
+    state.rng = L.createRng((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+    state.day = L.generateDay(state.rng, state.difficulty);
+    for (const p of state.players) {
+      Object.assign(p, { notes: [], seenPlaces: new Set(), askedHw: new Set(), actionsLeft: ACTIONS_PER_TURN, guess: {}, score: 0 });
+    }
+    state.current = 0;
+    state.phase = 'turns';
+    state.lastResult = null;
+    state.inGame = true;
+    go('handoff');
+  }
+
+  const SCREENS = {
+    setup() {
+      const names = state.names.map((n, i) =>
+        h('input', {
+          type: 'text', id: `player-name-${i}`, value: n, maxlength: '10',
+          placeholder: `${i + 1}번 탐정 (예: ${['엄마', '아빠', '누나', '형', '할머니'][i]})`,
+          oninput: e => { state.names[i] = e.target.value; },
+        }));
+      return h('section', {},
+        h('div', { class: 'hero' }, icon('house', 'hero-ic')),
+        h('h1', {}, '시옹이는 오늘 숙제를 했을까?'),
+        h('p', { class: 'sub' }, '집안 곳곳의 단서와 시옹이의 말로 추리해요. 누가 시옹이를 제일 잘 알까?'),
+        h('div', { class: 'card' },
+          h('label', {}, '탐정 이름 (2~5명)'),
+          h('div', { class: 'names' }, names),
+          h('div', { class: 'row', style: 'margin-top:8px' },
+            h('button', {
+              id: 'add-player', disabled: state.names.length >= MAX_PLAYERS,
+              onclick: () => { state.names.push(''); render(); },
+            }, '+ 탐정 추가'),
+            h('button', {
+              id: 'remove-player', disabled: state.names.length <= 2,
+              onclick: () => { state.names.pop(); render(); },
+            }, '- 빼기'))),
+        h('div', { class: 'card' },
+          h('label', { for: 'difficulty' }, '난이도'),
+          h('select', { id: 'difficulty', onchange: e => { state.difficulty = e.target.value; } },
+            Object.entries(L.DIFFICULTY).map(([id, d]) =>
+              h('option', { value: id, selected: id === state.difficulty }, `${d.name}${id === 'easy' ? ' (헷갈리는 단서 없음)' : id === 'hard' ? ' (시옹이가 잘 둘러대요)' : ''}`)))),
+        state.error ? h('p', { class: 'error', id: 'start-error', role: 'alert' }, state.error) : null,
+        h('button', { class: 'primary', id: 'start', onclick: startGame }, '추리 시작!'),
+        h('button', { class: 'link', id: 'credits-link', onclick: () => go('credits') }, '만든 사람들 · 아이콘 출처'));
+    },
+
+    credits() {
+      return h('section', {},
+        h('h2', {}, '만든 사람들'),
+        h('div', { class: 'card' },
+          h('p', {}, '기획: 시옹이네 가족 · 개발: Claude'),
+          h('p', {}, '아이콘: game-icons.net (CC BY 3.0 라이선스)'),
+          h('ul', { class: 'credits' },
+            CREDITS.map(c => h('li', {}, `${c.author} — `, h('a', { href: c.url, target: '_blank', rel: 'noopener' }, c.url.replace('https://', ''))))),
+          h('p', { class: 'empty' }, '라이선스: https://creativecommons.org/licenses/by/3.0/')),
+        h('button', { id: 'back', onclick: () => go('setup') }, '← 돌아가기'));
+    },
+
+    handoff() {
+      const p = state.players[state.current];
+      const msg = state.phase === 'turns' ? '조사할 차례예요' : '최종 추리할 차례예요';
+      return h('section', { class: 'handoff' },
+        h('p', { class: 'sub' }, '다른 사람은 화면을 보지 마세요 🙈'),
+        h('div', { class: 'who' }, `${p.name}님`),
+        h('p', { class: 'center' }, msg),
+        h('button', { class: 'primary', id: 'reveal', onclick: () => go(state.phase === 'turns' ? 'turn' : 'guess') },
+          `${p.name}님 차례 — 터치해서 시작`));
+    },
+  };
+
+  globalThis.SiongUI = {
+    start(el) { root = el; render(); },
+  };
+})();
+
+</script>
+<script>SiongUI.start(document.getElementById('app'));</script>
+</body>
+</html>
