@@ -34,3 +34,43 @@ test('doneCount distribution avoids extremes', () => {
   assert.ok(counts[0] / 4000 < 0.08 && counts[4] / 4000 < 0.15);
   assert.ok(counts[2] > counts[0] && counts[2] > counts[4]);
 });
+
+// ---- Task 2 ----
+test('desk shows hard-math trace', () => {
+  assert.ok(signals(dayWith({ math: { done: false, reason: 'hard', topic: null } }), 'desk').includes('math:not-done:hard'));
+});
+
+test('entrance reveals friend reason', () => {
+  assert.ok(signals(dayWith({ reading: { done: false, reason: 'friend', topic: '축구' } }), 'entrance').includes('friend'));
+  assert.ok(signals(dayWith({}), 'entrance').includes('entrance:clean'));
+});
+
+test('easy has no decoys; hard decoys are eligible and resolvable', () => {
+  const rng = L.createRng(3);
+  for (let i = 0; i < 300; i++) assert.strictEqual(L.generateDay(rng, 'easy').decoys.length, 0);
+  let seen = 0;
+  for (let i = 0; i < 300; i++) {
+    const d = L.generateDay(rng, 'hard');
+    assert.ok(d.decoys.length <= 2);
+    seen += d.decoys.length;
+    for (const id of d.decoys) {
+      const dec = L.DECOYS.find(x => x.id === id);
+      assert.ok(dec.eligible(d));
+      assert.ok(signals(d, dec.misleadPlace).includes('decoy:' + id));
+      assert.ok(signals(d, dec.resolvePlace).includes('resolve:' + id));
+    }
+  }
+  assert.ok(seen > 0);
+});
+
+test('every place yields non-empty clue text', () => {
+  const rng = L.createRng(4);
+  for (let i = 0; i < 200; i++) {
+    const d = L.generateDay(rng, 'hard');
+    for (const p of L.PLACES.filter(p => p.id !== 'ask')) {
+      const clues = L.investigate(d, p.id);
+      assert.ok(clues.length > 0);
+      for (const c of clues) assert.ok(c.text.length > 0);
+    }
+  }
+});
