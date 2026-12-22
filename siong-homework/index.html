@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시옹이는 오늘 숙제를 했을까?</title>
+<meta name="claude:search" content="가족이 휴대폰 한 대를 돌려가며 하는 추리 게임. 집안 곳곳의 단서를 조사하고 시옹이에게 질문해서 오늘 영어, 수학, 홈런, 독서 숙제를 했는지와 못 한 이유를 맞힌다. 따뜻한 주황색 카드 화면, 점수 순위와 오늘의 시옹이 박사 발표. 파티 게임, 추리 퀴즈.">
 <style>
 :root {
   --bg: #fff8ec;
@@ -289,6 +290,18 @@ globalThis.SiongIconCredits = [
       eligible: day => !hasReason(day, 'music') && day.homework.homerun.done,
       mislead: '거실 탁자 위에 이어폰이 놓여 있다. 음악을 들었나?',
       resolve: '학습 기록: "강의 듣기 — 이어폰 연결됨 🎧"',
+    },
+    {
+      id: 'art-crumple', misleadPlace: 'desk', resolvePlace: 'living',
+      eligible: () => true,
+      mislead: '책상 밑에 구겨진 종이가 잔뜩 있다. 어려워서 포기했나?',
+      resolve: '거실 탁자 위에 종이접기 작품들 — 구겨진 종이는 종이접기 연습한 거였다 🦢',
+    },
+    {
+      id: 'snack-pause', misleadPlace: 'homerun', resolvePlace: 'living',
+      eligible: () => true,
+      mislead: '학습 기록: 중간에 30분 동안 멈춰 있었다. 막혀서 멈췄나?',
+      resolve: '거실에 빈 간식 접시와 쪽지: "간식 먹고 다시 할게요 🍪"',
     },
   ];
 
@@ -736,6 +749,8 @@ globalThis.SiongIconCredits = [
       'pe-mud': '현관 운동화 흙은 사실 체육 시간 때문이었어요.',
       'phone-english': '휴대폰을 오래 본 건 영어 듣기 숙제 때문이었어요.',
       'earphones-homerun': '이어폰은 홈런 강의를 들을 때 쓴 거였어요.',
+      'art-crumple': '책상 밑 구겨진 종이는 종이접기 연습이었어요.',
+      'snack-pause': '홈런이 멈춘 건 간식 먹으러 갔던 거였어요.',
     })[id]);
     return h('section', {},
       h('div', { class: 'hero' }, icon('trophy', 'hero-ic')),
@@ -766,12 +781,35 @@ globalThis.SiongIconCredits = [
     e.returnValue = '';
   });
 
+  // 페이지가 새 버전으로 다시 열려도 진행 중인 판을 이어가도록 (Set → 배열로 저장)
+  function snapshot() {
+    return JSON.parse(JSON.stringify({
+      ...state, rng: null,
+      players: state.players.map(p => ({ ...p, seenPlaces: [...(p.seenPlaces || [])], askedHw: [...(p.askedHw || [])] })),
+    }));
+  }
+  function restore(d) {
+    if (!d || !d.screen || !SCREENS[d.screen]) return;
+    Object.assign(state, d);
+    state.players = (d.players || []).map(p => ({ ...p, seenPlaces: new Set(p.seenPlaces), askedHw: new Set(p.askedHw) }));
+    state.rng = L.createRng((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+  }
+
   globalThis.SiongUI = {
-    start(el) { root = el; render(); },
+    start(el, saved) {
+      root = el;
+      try { restore(saved); } catch (e) { /* 저장본이 깨졌으면 처음부터 */ }
+      render();
+    },
+    snapshot,
   };
 })();
 
 </script>
-<script>SiongUI.start(document.getElementById('app'));</script>
+<script>{
+  const el = document.getElementById('app'), hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) { hot.snapshot(() => SiongUI.snapshot()); hot.ready(d => SiongUI.start(el, d)); }
+  else SiongUI.start(el, null);
+}</script>
 </body>
 </html>

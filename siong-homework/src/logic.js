@@ -110,6 +110,18 @@
       mislead: '거실 탁자 위에 이어폰이 놓여 있다. 음악을 들었나?',
       resolve: '학습 기록: "강의 듣기 — 이어폰 연결됨 🎧"',
     },
+    {
+      id: 'art-crumple', misleadPlace: 'desk', resolvePlace: 'living',
+      eligible: () => true,
+      mislead: '책상 밑에 구겨진 종이가 잔뜩 있다. 어려워서 포기했나?',
+      resolve: '거실 탁자 위에 종이접기 작품들 — 구겨진 종이는 종이접기 연습한 거였다 🦢',
+    },
+    {
+      id: 'snack-pause', misleadPlace: 'homerun', resolvePlace: 'living',
+      eligible: () => true,
+      mislead: '학습 기록: 중간에 30분 동안 멈춰 있었다. 막혀서 멈췄나?',
+      resolve: '거실에 빈 간식 접시와 쪽지: "간식 먹고 다시 할게요 🍪"',
+    },
   ];
 
   function chooseDecoys(rng, day, max) {

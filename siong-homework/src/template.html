@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시옹이는 오늘 숙제를 했을까?</title>
+<meta name="claude:search" content="가족이 휴대폰 한 대를 돌려가며 하는 추리 게임. 집안 곳곳의 단서를 조사하고 시옹이에게 질문해서 오늘 영어, 수학, 홈런, 독서 숙제를 했는지와 못 한 이유를 맞힌다. 따뜻한 주황색 카드 화면, 점수 순위와 오늘의 시옹이 박사 발표. 파티 게임, 추리 퀴즈.">
 <!--STYLE-->
 </head>
 <body>
@@ -11,6 +12,10 @@
 <!--ICONS-->
 <!--LOGIC-->
 <!--UI-->
-<script>SiongUI.start(document.getElementById('app'));</script>
+<script>{
+  const el = document.getElementById('app'), hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) { hot.snapshot(() => SiongUI.snapshot()); hot.ready(d => SiongUI.start(el, d)); }
+  else SiongUI.start(el, null);
+}</script>
 </body>
 </html>

@@ -134,3 +134,15 @@ test('rankPlayers shares rank on ties', () => {
     L.rankPlayers([{ name: '아빠', score: 5 }, { name: '엄마', score: 7 }, { name: '누나', score: 7 }]).map(p => [p.name, p.rank]),
     [['엄마', 1], ['누나', 1], ['아빠', 3]]);
 });
+
+// ---- Final review fix: difficulty delivers its promised decoy count ----
+test('normal almost always gets 1 decoy, hard almost always gets 2', () => {
+  const rng = L.createRng(11), N = 4000;
+  let normal1 = 0, hard2 = 0;
+  for (let i = 0; i < N; i++) {
+    if (L.generateDay(rng, 'normal').decoys.length === 1) normal1++;
+    if (L.generateDay(rng, 'hard').decoys.length === 2) hard2++;
+  }
+  assert.ok(normal1 / N >= 0.95, `normal 1-decoy rate ${normal1 / N}`);
+  assert.ok(hard2 / N >= 0.85, `hard 2-decoy rate ${hard2 / N}`);
+});

@@ -296,6 +296,8 @@
       'pe-mud': '현관 운동화 흙은 사실 체육 시간 때문이었어요.',
       'phone-english': '휴대폰을 오래 본 건 영어 듣기 숙제 때문이었어요.',
       'earphones-homerun': '이어폰은 홈런 강의를 들을 때 쓴 거였어요.',
+      'art-crumple': '책상 밑 구겨진 종이는 종이접기 연습이었어요.',
+      'snack-pause': '홈런이 멈춘 건 간식 먹으러 갔던 거였어요.',
     })[id]);
     return h('section', {},
       h('div', { class: 'hero' }, icon('trophy', 'hero-ic')),
@@ -326,7 +328,26 @@
     e.returnValue = '';
   });
 
+  // 페이지가 새 버전으로 다시 열려도 진행 중인 판을 이어가도록 (Set → 배열로 저장)
+  function snapshot() {
+    return JSON.parse(JSON.stringify({
+      ...state, rng: null,
+      players: state.players.map(p => ({ ...p, seenPlaces: [...(p.seenPlaces || [])], askedHw: [...(p.askedHw || [])] })),
+    }));
+  }
+  function restore(d) {
+    if (!d || !d.screen || !SCREENS[d.screen]) return;
+    Object.assign(state, d);
+    state.players = (d.players || []).map(p => ({ ...p, seenPlaces: new Set(p.seenPlaces), askedHw: new Set(p.askedHw) }));
+    state.rng = L.createRng((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+  }
+
   globalThis.SiongUI = {
-    start(el) { root = el; render(); },
+    start(el, saved) {
+      root = el;
+      try { restore(saved); } catch (e) { /* 저장본이 깨졌으면 처음부터 */ }
+      render();
+    },
+    snapshot,
   };
 })();
