@@ -178,9 +178,60 @@
     return clues;
   }
 
+  // ---------- 시옹이에게 묻기 ----------
+  const QUESTIONS = {
+    english: '시옹아, 오늘 영어 숙제 다 했어?',
+    math: '시옹아, 오늘 수학 숙제 다 했어?',
+    homerun: '시옹아, 오늘 홈런 다 했어?',
+    reading: '시옹아, 오늘 책 읽었어?',
+  };
+
+  // 숙제별 구체적인 대답 (했을 때)
+  const CONCRETE = {
+    english: ['응! 단어 20개 외우고 듣기까지 했어.', '했지~ 오늘은 동물 단어였어. elephant!', '응, 3과 끝냈어. 문장 따라 읽기도 했어.'],
+    math: ['응, 분수 나오는 데까지 다 풀었어.', '했어! 마지막 문제 좀 어려웠는데 풀었어.', '응, 오늘 거 두 장 다 했어.'],
+    homerun: ['응, 홈런 오늘 거 다 했어! 3단원이었어.', '했지~ 퀴즈도 다 맞았어!', '응, 강의 보고 문제까지 다 했어.'],
+    reading: ['응! 오늘 두 챕터 읽었어. 주인공이 숲에 들어갔어.', '읽었어~ 30쪽까지 갔어.', '응, 이제 거의 반 읽었어.'],
+  };
+
+  // 논 이야기 (topic 반드시 포함)
+  const RAMBLE = [
+    t => `음… 근데 있잖아, 오늘 ${t} 진짜 재밌었어! 처음엔 별로였는데 하다 보니까 완전 빠져서, 그리고 또…`,
+    t => `아 맞다! ${t} 얘기 들어볼래? 오늘 내가 진짜 대박이었거든. 막 이렇게 했는데 다들 놀랐어!`,
+    t => `그거? 응… 그런데 오늘 ${t} 말이야, 내일 또 하기로 했어. 그게 어떻게 됐냐면…`,
+  ];
+
+  // 엉뚱한 말 (어려워서 못 했을 때)
+  const OFFTOPIC = [
+    '근데 오늘 급식에 돈가스 나왔어! 소스가 엄청 많았어.',
+    '어… 근데 고양이는 왜 상자를 좋아할까?',
+    '아 그거… 근데 오늘 하늘에 구름이 공룡 모양이었어!',
+    '음… 내일 비 온대? 우산 어디 있지?',
+  ];
+
+  // 둘러대기 (안 했는데 그럴듯하게)
+  const BLUFF = ['응… 거의 다 했어!', '응! 했…지? 응, 했어.', '어어, 그거 아까 했어~'];
+
+  function askSiong(day, homeworkId, rng) {
+    const conf = DIFFICULTY[day.difficulty] || DIFFICULTY.normal;
+    const h = day.homework[homeworkId];
+    const question = QUESTIONS[homeworkId];
+    if (h.done) {
+      const base = pick(rng, CONCRETE[homeworkId]);
+      if (conf.happyRambleRate > 0 && rng() < conf.happyRambleRate) {
+        const topics = REASONS.flatMap(r => r.topics);
+        return { question, answer: `${base} ${pick(rng, RAMBLE)(pick(rng, topics))}`, kind: 'concrete+ramble' };
+      }
+      return { question, answer: base, kind: 'concrete' };
+    }
+    if (conf.bluffRate > 0 && rng() < conf.bluffRate) return { question, answer: pick(rng, BLUFF), kind: 'bluff' };
+    if (h.topic) return { question, answer: pick(rng, RAMBLE)(h.topic), kind: 'ramble' };
+    return { question, answer: pick(rng, OFFTOPIC), kind: 'offtopic' };
+  }
+
   const api = {
     HOMEWORK, REASONS, DIFFICULTY, PLACES, DECOYS,
-    createRng, generateDay: generateDayWithDecoys, doneCount, investigate,
+    createRng, generateDay: generateDayWithDecoys, doneCount, investigate, askSiong,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   globalThis.SiongLogic = api;

@@ -74,3 +74,43 @@ test('every place yields non-empty clue text', () => {
     }
   }
 });
+
+// ---- Task 3 ----
+test('easy: not-done always shows a tell', () => {
+  const rng = L.createRng(5);
+  const d = dayWith({ homerun: { done: false, reason: 'friend', topic: '축구' }, math: { done: false, reason: 'hard', topic: null } }, [], 'easy');
+  for (let i = 0; i < 100; i++) {
+    const a = L.askSiong(d, 'homerun', rng);
+    assert.strictEqual(a.kind, 'ramble');
+    assert.ok(a.answer.includes('축구'));
+    assert.strictEqual(L.askSiong(d, 'math', rng).kind, 'offtopic');
+    assert.strictEqual(L.askSiong(d, 'english', rng).kind, 'concrete');
+  }
+});
+
+test('hard: bluffs and happy rambles both occur', () => {
+  const rng = L.createRng(6), kinds = new Set();
+  const d = dayWith({ homerun: { done: false, reason: 'phone', topic: '게임' } }, [], 'hard');
+  for (let i = 0; i < 300; i++) {
+    kinds.add(L.askSiong(d, 'homerun', rng).kind);
+    kinds.add(L.askSiong(d, 'english', rng).kind);
+  }
+  for (const k of ['bluff', 'ramble', 'concrete', 'concrete+ramble']) assert.ok(kinds.has(k), k);
+});
+
+test('answers vary between asks', () => {
+  const rng = L.createRng(8), d = dayWith({}, [], 'easy');
+  assert.ok(new Set(Array.from({ length: 30 }, () => L.askSiong(d, 'math', rng).answer)).size >= 2);
+});
+
+test('no scolding words in any answer', () => {
+  const rng = L.createRng(9);
+  for (let i = 0; i < 300; i++) {
+    const d = L.generateDay(rng, 'hard');
+    for (const h of L.HOMEWORK) {
+      const a = L.askSiong(d, h.id, rng);
+      assert.ok(a.question.length > 0 && a.answer.length > 0);
+      for (const w of ['게으', '혼나', '혼날', '나쁜']) assert.ok(!a.answer.includes(w));
+    }
+  }
+});
